@@ -229,7 +229,7 @@ describe("review API", () => {
     expect(q.items.every((x: ReviewItem) => x.priority === "attention")).toBe(true);
 
     const someone = all.find((x) => x.reviewerId)!;
-    const person = await db.collection(C.identities).findOne({ _id: someone.reviewerId });
+    const person = await db.collection(C.identities).findOne({ _id: someone.reviewerId! });
     const found = (await app.inject({ method: "GET", url: `/api/identities?q=${encodeURIComponent(person!.displayName)}` })).json();
     expect(found.some((p: { _id: string }) => p._id === person!._id.toHexString())).toBe(true);
     expect((await app.inject({ method: "GET", url: `/api/identities?q=${encodeURIComponent("(.*[")}` })).statusCode).toBe(200);
