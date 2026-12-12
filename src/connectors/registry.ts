@@ -6,6 +6,7 @@ import { GitHubConnector } from "./github.js";
 import type { ServiceAccountKey } from "./googleAuth.js";
 import { GoogleWorkspaceConnector } from "./googleWorkspace.js";
 import { SlackConnector } from "./slack.js";
+import { SyntheticConnector } from "./synthetic.js";
 import type { Connector } from "./types.js";
 
 /** Builds a connector from its stored settings; secrets come from the environment, never Mongo. */
@@ -31,8 +32,8 @@ export function createConnector(doc: ConnectorDoc, env: NodeJS.ProcessEnv = proc
       if (!token) throw new Error("SLACK_BOT_TOKEN is not set");
       return new SlackConnector({ token });
     }
-    default:
-      throw new Error(`connector type ${doc.type} is not implemented yet`);
+    case "synthetic":
+      return SyntheticConnector.fromConfig(doc.config);
   }
 }
 

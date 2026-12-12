@@ -86,6 +86,44 @@ export const INDEXES: IndexDef[] = [
     why: "Full-sync sweep: records in this app the latest run did not see.",
   },
 
+  // --- risk engine (rules in src/risk) ---
+  {
+    collection: C.accounts,
+    key: { lastLoginAt: 1 },
+    options: { name: "last_login", sparse: true },
+    why: "Dormant-access rule: accounts not logged into for N days.",
+  },
+  {
+    collection: C.accounts,
+    key: { credentialId: 1 },
+    options: { name: "credential", sparse: true },
+    why: "Shared-credential rule: accounts authenticating with the same credential.",
+  },
+  {
+    collection: C.accounts,
+    key: { external: 1 },
+    options: { name: "external", partialFilterExpression: { external: true } },
+    why: "Sensitive-external rule: only external accounts are indexed.",
+  },
+  {
+    collection: C.identities,
+    key: { status: 1 },
+    options: { name: "status" },
+    why: "Orphaned-account rule: departed and suspended identities.",
+  },
+  {
+    collection: C.findings,
+    key: { fingerprint: 1 },
+    options: { name: "uniq_fingerprint", unique: true },
+    why: "Risk runs upsert findings by fingerprint, so a finding keeps its id and status across runs.",
+  },
+  {
+    collection: C.findings,
+    key: { status: 1, lastDetectedRunId: 1 },
+    options: { name: "status_last_run" },
+    why: "Resolve open findings the latest risk run no longer detects.",
+  },
+
   // --- supporting ---
   {
     collection: C.identities,

@@ -187,6 +187,7 @@ export class SlackConnector implements Connector {
               ...(m.profile?.email ? { email: m.profile.email } : {}),
               ...(m.profile?.real_name ? { displayName: m.profile.real_name } : {}),
               status: m.deleted ? "deleted" : "active",
+              ...(role.endsWith("_guest") ? { external: true } : {}),
               raw: { role, guest: role.endsWith("_guest") },
             },
           ];

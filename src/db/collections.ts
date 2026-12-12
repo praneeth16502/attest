@@ -46,6 +46,10 @@ export interface Account {
   lastLoginAt?: Date;
   /** Hash of the normalised source record; unchanged hash => skip the write. */
   sourceHash: string;
+  /** Account from outside the organisation: outside collaborator, guest, contractor. */
+  external?: boolean;
+  /** Fingerprint of the credential (token, key) the account authenticates with, if the source exposes it. */
+  credentialId?: string;
   /** Last sync run that saw this record; full syncs tombstone the rest. */
   lastSeenRunId?: ObjectId;
   /** Set when a full sync stops seeing this account (tombstone). */
@@ -138,16 +142,36 @@ export type FindingType =
   | "shared_credential"
   | "sensitive_external";
 
+export type FindingStatus = "open" | "exempted" | "resolved";
+
 export interface Finding {
   _id: ObjectId;
   type: FindingType;
+  /** Stable identity of the finding across runs, e.g. `dormant_access:<accountId>`. */
+  fingerprint: string;
   identityId?: ObjectId;
+  appId?: ObjectId;
+  accountIds: ObjectId[];
   grantIds: ObjectId[];
   severity: Severity;
   /** Structured, keyed evidence. The AI recommender may only cite these keys. */
   evidence: Record<string, unknown>;
-  status: "open" | "exempted" | "resolved";
+  status: FindingStatus;
   detectedAt: Date;
+  lastDetectedAt: Date;
+  lastDetectedRunId: ObjectId;
+  resolvedAt?: Date;
+}
+
+/** One run of the risk engine; per-rule timings feed the scale benchmark. */
+export interface RiskRun {
+  _id: ObjectId;
+  startedAt: Date;
+  finishedAt?: Date;
+  status: "running" | "succeeded" | "failed";
+  error?: string;
+  rules: Partial<Record<FindingType, { findings: number; ms: number }>>;
+  resolved?: number;
 }
 
 export interface Campaign {
@@ -215,6 +239,7 @@ export const C = {
   syncRuns: "syncRuns",
   sodPolicies: "sodPolicies",
   findings: "findings",
+  riskRuns: "riskRuns",
   campaigns: "campaigns",
   reviewItems: "reviewItems",
   decisions: "decisions",

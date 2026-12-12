@@ -13,6 +13,10 @@ export interface SourceUser {
   status: "active" | "suspended" | "deleted";
   createdAt?: Date;
   lastLoginAt?: Date;
+  /** Outside the organisation: outside collaborator, guest, contractor. */
+  external?: boolean;
+  /** Fingerprint of the credential the account authenticates with (never the secret itself). */
+  credentialId?: string;
   /**
    * HR attributes, set only by a source that is authoritative for people
    * (Google Workspace). Other sources leave them out so they never overwrite it.
@@ -31,6 +35,8 @@ export interface SourceNonHumanIdentity extends SourceUser {
   kind: Exclude<IdentityKind, "human">;
   /** externalId of the human owner/installer, if the source knows it. */
   ownerExternalId?: string;
+  /** Owner's email, when the source knows the person but not their account in this app. */
+  ownerEmail?: string;
 }
 
 export interface SourceEntitlement {

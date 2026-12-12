@@ -71,6 +71,8 @@ async function writeAccounts(ctx: WriteContext, input: AccountRow[]): Promise<Wr
       status: user.status,
       createdAt: user.createdAt,
       lastLoginAt: user.lastLoginAt,
+      external: user.external,
+      credentialId: user.credentialId,
     };
     const hash = sourceHash(content);
     const prev = existing.get(user.externalId);
@@ -180,6 +182,17 @@ export async function writeNonHumanIdentities(ctx: WriteContext, input: SourceNo
     for await (const doc of owners) ownerByExternalId.set(doc.externalId as string, doc.identityId as ObjectId);
   }
 
+  const ownerEmails = [...new Set(nhis.flatMap((n) => (n.ownerEmail ? [n.ownerEmail.toLowerCase()] : [])))];
+  const ownerByEmail = new Map<string, ObjectId>();
+  if (ownerEmails.length > 0) {
+    for await (const doc of identities.find({ email: { $in: ownerEmails } }, { projection: { email: 1 } })) {
+      ownerByEmail.set(doc.email as string, doc._id as ObjectId);
+    }
+  }
+  const ownerOf = (n: SourceNonHumanIdentity) =>
+    (n.ownerExternalId ? ownerByExternalId.get(n.ownerExternalId) : undefined) ??
+    (n.ownerEmail ? ownerByEmail.get(n.ownerEmail.toLowerCase()) : undefined);
+
   const key = (n: SourceNonHumanIdentity) => `${ctx.appId.toHexString()}:${n.externalId}`;
   await identities.bulkWrite(
     nhis.map((n) => ({
@@ -190,7 +203,7 @@ export async function writeNonHumanIdentities(ctx: WriteContext, input: SourceNo
             kind: n.kind,
             displayName: n.displayName ?? n.username,
             status: NHI_STATUS[n.status],
-            ownerIdentityId: n.ownerExternalId ? ownerByExternalId.get(n.ownerExternalId) : undefined,
+            ownerIdentityId: ownerOf(n),
           }),
           $setOnInsert: { sourceKey: key(n) },
         },

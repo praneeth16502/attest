@@ -131,6 +131,7 @@ export class GitHubConnector implements Connector {
         externalId: String(u.id),
         username: u.login,
         status: "active" as const,
+        ...(outside ? { external: true } : {}),
         raw: { type: u.type, siteAdmin: u.site_admin, outside },
       },
     ];

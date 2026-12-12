@@ -2,7 +2,16 @@
 
 **Access reviews people can trust.** Attest syncs identities and entitlements from SaaS apps (people, service accounts and AI agents), finds risky access, and gives reviewers a keep / revoke / downscope recommendation with cited evidence. Reviewers then spend their time on the risky 10%, not on rubber-stamping the other 90%.
 
-> 🚧 Work in progress. Done so far: skeleton, data model, sync engine, GitHub / Google Workspace / Slack connectors.
+> 🚧 Work in progress. Done so far: data model, sync engine, GitHub / Google Workspace / Slack connectors, synthetic 1M-grant company, risk engine.
+
+## Try it in one command
+
+No Docker or database needed: this seeds a synthetic company into a throwaway in-memory MongoDB and runs the risk engine.
+
+```bash
+npm install
+npm run seed -- --scale small --memory --risk
+```
 
 ## The problem
 
@@ -33,13 +42,13 @@ See [ADR-002](docs/adr/002-sync-engine.md). One BullMQ job per (connector, resou
 
 | | GitHub | Google Workspace | Slack | Synthetic |
 |---|---|---|---|---|
-| Users | ✅ members + outside collaborators | ✅ | ✅ incl. guests | ⏳ |
-| Non-human identities | ✅ App installations | ✅ third-party OAuth apps | ✅ bot users | ⏳ |
-| Email (identity linking) | ❌ hidden by GitHub | ✅ | ✅ | ⏳ |
-| Department, manager | ❌ | ✅ (source of truth) | ❌ | ⏳ |
-| Last login | ❌ Enterprise audit log | ✅ | ❌ paid plan | ⏳ |
-| Per-grant last used | ❌ Enterprise audit log | ❌ Reports API, later | ❌ | ⏳ |
-| NHI owner | ❌ not in the API | ❌ | ❌ Enterprise Grid | ⏳ |
+| Users | ✅ members + outside collaborators | ✅ | ✅ incl. guests | ✅ |
+| Non-human identities | ✅ App installations | ✅ third-party OAuth apps | ✅ bot users | ✅ |
+| Email (identity linking) | ❌ hidden by GitHub | ✅ | ✅ | ✅ |
+| Department, manager | ❌ | ✅ (source of truth) | ❌ | ✅ |
+| Last login | ❌ Enterprise audit log | ✅ | ❌ paid plan | ✅ |
+| Per-grant last used | ❌ Enterprise audit log | ❌ Reports API, later | ❌ | ✅ |
+| NHI owner | ❌ not in the API | ❌ | ❌ Enterprise Grid | ✅ |
 
 Details and the reasons behind each ❌ are in [ADR-002](docs/adr/002-sync-engine.md#what-each-connector-cant-see).
 
@@ -60,6 +69,10 @@ SLACK_BOT_TOKEN=xoxb-...                           npm run sync -- slack --works
 - **Slack:** a bot token with `users:read`, `users:read.email`, `usergroups:read` and `groups:read`.
 
 Sync Google Workspace first if you can: it's the source of truth for people, and it links everyone's other accounts by email.
+
+## Risk engine
+
+Six deterministic rules: dormant access, orphaned accounts (including NHIs whose owner left), over-privilege compared with peers, SoD conflicts, shared credentials, and sensitive access held by external accounts. Each finding stores keyed evidence, which the AI recommender can cite but not invent. Details, evidence keys and the synthetic company's anomaly rates are in [docs/risk-engine.md](docs/risk-engine.md).
 
 ## Run locally
 
@@ -88,8 +101,8 @@ npm test
 | Data model + indexes (ADR-001) | ✅ |
 | Sync engine + GitHub connector (ADR-002) | ✅ |
 | Google Workspace + Slack connectors | ✅ |
-| Synthetic connector (scale + demo) | ⏳ |
-| Risk engine | ⏳ |
+| Synthetic company: 1.08M grants, seeded through the real sync engine | ✅ |
+| Risk engine: 6 rules, finding lifecycle | ✅ |
 | Campaigns, routing, SoD exemptions | ⏳ |
 | AI recommender + evals | ⏳ |
 | 1M-grant benchmark | ⏳ |
