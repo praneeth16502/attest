@@ -25,6 +25,10 @@ export interface HttpClientOptions {
   clock?: Clock;
   /** Wait used when the API signals a rate limit without saying for how long. */
   defaultRetryAfterMs?: number;
+  /** Returns the Authorization header value; called per request so tokens can refresh. */
+  authorize?: () => Promise<string>;
+  /** Provider-specific rate-limit signals in an error body (e.g. Google's 403 `rateLimitExceeded`). */
+  isRateLimitBody?: (status: number, body: string) => boolean;
 }
 
 export interface JsonResponse<T> {
@@ -47,13 +51,19 @@ export class HttpClient {
     for (const [k, v] of Object.entries(query)) url.searchParams.set(k, String(v));
 
     await this.opts.bucket.acquire();
-    const res = await this.fetchFn(url, { headers: this.opts.headers });
+    const headers = this.opts.authorize
+      ? { ...this.opts.headers, authorization: await this.opts.authorize() }
+      : this.opts.headers;
+    const res = await this.fetchFn(url, { headers });
 
     if (res.ok) return { data: (await res.json()) as T, headers: res.headers };
 
-    const retryAfterMs = this.rateLimitWait(res);
+    const body = await res.text();
+    const retryAfterMs =
+      this.rateLimitWait(res) ??
+      (this.opts.isRateLimitBody?.(res.status, body) ? (this.opts.defaultRetryAfterMs ?? 60_000) : undefined);
     if (retryAfterMs !== undefined) throw new RateLimitedError(retryAfterMs);
-    throw new HttpError(res.status, url.pathname, await res.text());
+    throw new HttpError(res.status, url.pathname, body);
   }
 
   /**

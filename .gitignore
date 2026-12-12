@@ -4,3 +4,8 @@ coverage/
 .env
 *.cpuprofile
 .clinic/
+
+# Credentials: never commit
+key.json
+*-key.json
+service-account*.json

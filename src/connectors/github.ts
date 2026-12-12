@@ -1,5 +1,6 @@
 import { TokenBucket } from "../sync/tokenBucket.js";
 import { HttpClient, HttpError, hasNextPage } from "./http.js";
+import { Stages, type Fetcher } from "./stages.js";
 import type {
   Connector,
   ConnectorCapabilities,
@@ -62,35 +63,8 @@ interface GhInstallations {
   installations: GhInstallation[];
 }
 
-/** Pagination state across a sequence of stages, some of which nest (e.g. teams → members). */
-interface Cursor {
-  /** stage index */
-  s: number;
-  /** page of the (outer) list */
-  p: number;
-  /** index of the current item within the outer page (nested stages) */
-  i: number;
-  /** page of the inner list (nested stages) */
-  ip: number;
-}
-type Position = Omit<Cursor, "s">;
-const START: Position = { p: 1, i: 0, ip: 1 };
-
-export function encodeCursor(c: Cursor): string {
-  return Buffer.from(JSON.stringify(c)).toString("base64url");
-}
-export function decodeCursor(s: string): Cursor {
-  const c = JSON.parse(Buffer.from(s, "base64url").toString()) as Cursor;
-  if (![c.s, c.p, c.i, c.ip].every(Number.isInteger)) throw new Error("invalid cursor");
-  return c;
-}
-
-/** One stage returns a page of items and where to continue; no `next` means the stage is done. */
-type Step<T> = (pos: Position) => Promise<{ items: T[]; next?: Position }>;
-
 const PER_PAGE = 100;
 const REPO_ROLES = ["admin", "maintain", "write", "triage", "read"] as const;
-const OUTER_CACHE_SIZE = 32;
 
 export interface GitHubConnectorOptions {
   org: string;
@@ -112,8 +86,7 @@ export class GitHubConnector implements Connector {
 
   private readonly http: HttpClient;
   private readonly org: string;
-  /** Outer list pages (teams, repos) reused across the inner-page calls of nested stages. */
-  private readonly outerCache = new Map<string, Promise<{ rows: unknown[]; hasNext: boolean }>>();
+  private readonly stages = new Stages();
 
   constructor(opts: GitHubConnectorOptions) {
     this.org = encodeURIComponent(opts.org);
@@ -131,6 +104,25 @@ export class GitHubConnector implements Connector {
     });
   }
 
+  /** GitHub pages by number; the token is the page number as a string. */
+  private list<R>(path: string, query: Record<string, string> = {}): Fetcher<R> {
+    return async (token) => {
+      const page = token === undefined ? 1 : Number(token);
+      const { data, headers } = await this.http.get<R[]>(path, { ...query, per_page: PER_PAGE, page });
+      return { rows: data, ...(hasNextPage(headers) ? { next: String(page + 1) } : {}) };
+    };
+  }
+
+  /** The installations endpoint wraps its rows in an object. */
+  private installations(): Fetcher<GhInstallation> {
+    const path = `/orgs/${this.org}/installations`;
+    return async (token) => {
+      const page = token === undefined ? 1 : Number(token);
+      const { data, headers } = await this.http.get<GhInstallations>(path, { per_page: PER_PAGE, page });
+      return { rows: data.installations, ...(hasNextPage(headers) ? { next: String(page + 1) } : {}) };
+    };
+  }
+
   // ------------------------------------------------------------- resources
 
   listUsers(opts: ListOptions): Promise<Page<SourceUser>> {
@@ -142,58 +134,50 @@ export class GitHubConnector implements Connector {
         raw: { type: u.type, siteAdmin: u.site_admin, outside },
       },
     ];
-    return this.run(
+    return this.stages.run(
       [
-        this.flat<GhUser, SourceUser>(`/orgs/${this.org}/members`, {}, toUser(false)),
-        this.flat<GhUser, SourceUser>(`/orgs/${this.org}/outside_collaborators`, {}, toUser(true)),
+        this.stages.flat(this.list<GhUser>(`/orgs/${this.org}/members`), toUser(false)),
+        this.stages.flat(this.list<GhUser>(`/orgs/${this.org}/outside_collaborators`), toUser(true)),
       ],
       opts.cursor,
     );
   }
 
   listNonHumanIdentities(opts: ListOptions): Promise<Page<SourceNonHumanIdentity>> {
-    return this.run(
+    return this.stages.run(
       [
-        this.flat<GhInstallation, SourceNonHumanIdentity, GhInstallations>(
-          `/orgs/${this.org}/installations`,
-          {},
-          (inst) => [
-            {
-              externalId: installationExternalId(inst),
-              username: inst.app_slug,
-              displayName: inst.app_slug,
-              kind: "bot",
-              status: inst.suspended_at ? "suspended" : "active",
-              createdAt: new Date(inst.created_at),
-              raw: {
-                appId: inst.app_id,
-                targetType: inst.target_type,
-                repositorySelection: inst.repository_selection,
-                permissions: inst.permissions,
-              },
+        this.stages.flat(this.installations(), (inst): SourceNonHumanIdentity[] => [
+          {
+            externalId: installationExternalId(inst),
+            username: inst.app_slug,
+            displayName: inst.app_slug,
+            kind: "bot",
+            status: inst.suspended_at ? "suspended" : "active",
+            createdAt: new Date(inst.created_at),
+            raw: {
+              appId: inst.app_id,
+              targetType: inst.target_type,
+              repositorySelection: inst.repository_selection,
+              permissions: inst.permissions,
             },
-          ],
-          (data: GhInstallations) => data.installations,
-        ),
+          },
+        ]),
       ],
       opts.cursor,
     );
   }
 
   listEntitlements(opts: ListOptions): Promise<Page<SourceEntitlement>> {
-    const orgRoles: Step<SourceEntitlement> = async () => ({
-      items: [
-        { externalId: "org:admin", name: "Organization owner", type: "role", riskLevel: "critical", sensitive: true, raw: {} },
-        { externalId: "org:member", name: "Organization member", type: "role", riskLevel: "low", sensitive: false, raw: {} },
-      ],
-    });
-    return this.run(
+    return this.stages.run<SourceEntitlement>(
       [
-        orgRoles,
-        this.flat<GhTeam, SourceEntitlement>(`/orgs/${this.org}/teams`, {}, (t) => [
+        Stages.fixed([
+          { externalId: "org:admin", name: "Organization owner", type: "role", riskLevel: "critical", sensitive: true, raw: {} },
+          { externalId: "org:member", name: "Organization member", type: "role", riskLevel: "low", sensitive: false, raw: {} },
+        ]),
+        this.stages.flat(this.list<GhTeam>(`/orgs/${this.org}/teams`), (t) => [
           { externalId: `team:${t.slug}`, name: `Team ${t.name}`, type: "group", riskLevel: "medium", raw: { privacy: t.privacy } },
         ]),
-        this.flat<GhRepo, SourceEntitlement>(`/orgs/${this.org}/repos`, { type: "all" }, (r) =>
+        this.stages.flat(this.list<GhRepo>(`/orgs/${this.org}/repos`, { type: "all" }), (r) =>
           REPO_ROLES.map((role) => ({
             externalId: repoEntitlementId(r.name, role),
             name: `${r.name}: ${role}`,
@@ -202,19 +186,15 @@ export class GitHubConnector implements Connector {
             raw: { repo: r.name, private: r.private, archived: r.archived },
           })),
         ),
-        this.flat<GhInstallation, SourceEntitlement, GhInstallations>(
-          `/orgs/${this.org}/installations`,
-          {},
-          (inst) =>
-            Object.entries(inst.permissions).map(([perm, level]) => ({
-              externalId: appPermissionId(perm, level),
-              name: `App permission ${perm}: ${level}`,
-              type: "scope" as const,
-              riskLevel: level === "admin" ? "critical" : level === "write" ? "high" : "low",
-              sensitive: level !== "read",
-              raw: { permission: perm, level },
-            })),
-          (data: GhInstallations) => data.installations,
+        this.stages.flat(this.installations(), (inst) =>
+          Object.entries(inst.permissions).map(([perm, level]) => ({
+            externalId: appPermissionId(perm, level),
+            name: `App permission ${perm}: ${level}`,
+            type: "scope" as const,
+            riskLevel: level === "admin" ? "critical" : level === "write" ? "high" : "low",
+            sensitive: level !== "read",
+            raw: { permission: perm, level },
+          })),
         ),
       ],
       opts.cursor,
@@ -223,128 +203,44 @@ export class GitHubConnector implements Connector {
 
   listGrants(opts: ListOptions): Promise<Page<SourceGrant>> {
     const orgRole = (role: "admin" | "member") =>
-      this.flat<GhUser, SourceGrant>(`/orgs/${this.org}/members`, { role }, (u) => [
+      this.stages.flat(this.list<GhUser>(`/orgs/${this.org}/members`, { role }), (u): SourceGrant[] => [
         { accountExternalId: String(u.id), entitlementExternalId: `org:${role}`, source: "direct" },
       ]);
-    return this.run(
+    const gone = (err: unknown) => err instanceof HttpError && err.status === 404; // deleted mid-sync
+
+    return this.stages.run<SourceGrant>(
       [
         orgRole("admin"),
         orgRole("member"),
-        this.nested<GhTeam, GhUser, SourceGrant>(
-          `/orgs/${this.org}/teams`,
-          {},
-          (t) => `/orgs/${this.org}/teams/${encodeURIComponent(t.slug)}/members`,
-          {},
+        this.stages.nested(
+          "teams",
+          this.list<GhTeam>(`/orgs/${this.org}/teams`),
+          (t) => this.list<GhUser>(`/orgs/${this.org}/teams/${encodeURIComponent(t.slug)}/members`),
           (t, u) => [{ accountExternalId: String(u.id), entitlementExternalId: `team:${t.slug}`, source: "direct" }],
+          { isGone: gone },
         ),
-        this.nested<GhRepo, GhCollaborator, SourceGrant>(
-          `/orgs/${this.org}/repos`,
-          { type: "all" },
-          (r) => `/repos/${this.org}/${encodeURIComponent(r.name)}/collaborators`,
-          { affiliation: "direct" },
+        this.stages.nested(
+          "repos",
+          this.list<GhRepo>(`/orgs/${this.org}/repos`, { type: "all" }),
+          (r) =>
+            this.list<GhCollaborator>(`/repos/${this.org}/${encodeURIComponent(r.name)}/collaborators`, {
+              affiliation: "direct",
+            }),
           (r, c) => [
             { accountExternalId: String(c.id), entitlementExternalId: repoEntitlementId(r.name, c.role_name), source: "direct" },
           ],
+          { isGone: gone },
         ),
-        this.flat<GhInstallation, SourceGrant, GhInstallations>(
-          `/orgs/${this.org}/installations`,
-          {},
-          (inst) =>
-            Object.entries(inst.permissions).map(([perm, level]) => ({
-              accountExternalId: installationExternalId(inst),
-              entitlementExternalId: appPermissionId(perm, level),
-              source: "direct" as const,
-            })),
-          (data: GhInstallations) => data.installations,
+        this.stages.flat(this.installations(), (inst) =>
+          Object.entries(inst.permissions).map(([perm, level]) => ({
+            accountExternalId: installationExternalId(inst),
+            entitlementExternalId: appPermissionId(perm, level),
+            source: "direct" as const,
+          })),
         ),
       ],
       opts.cursor,
     );
-  }
-
-  // ------------------------------------------------------------ pagination
-
-  /** Runs the stage the cursor points at and returns the cursor for what comes next. */
-  private async run<T>(stages: Step<T>[], cursor: string | undefined): Promise<Page<T>> {
-    const c: Cursor = cursor ? decodeCursor(cursor) : { s: 0, ...START };
-    const stage = stages[c.s];
-    if (!stage) return { items: [] };
-    const { items, next } = await stage({ p: c.p, i: c.i, ip: c.ip });
-    if (next) return { items, nextCursor: encodeCursor({ s: c.s, ...next }) };
-    if (c.s + 1 < stages.length) return { items, nextCursor: encodeCursor({ s: c.s + 1, ...START }) };
-    return { items };
-  }
-
-  /** A plain paged list: one request per call. */
-  private flat<R, T, D = R[]>(
-    path: string,
-    query: Record<string, string>,
-    map: (row: R) => T[],
-    extract: (data: D) => R[] = (data) => data as unknown as R[],
-  ): Step<T> {
-    return async (pos) => {
-      const { data, headers } = await this.http.get<D>(path, { ...query, per_page: PER_PAGE, page: pos.p });
-      return {
-        items: extract(data).flatMap(map),
-        ...(hasNextPage(headers) ? { next: { p: pos.p + 1, i: 0, ip: 1 } } : {}),
-      };
-    };
-  }
-
-  /**
-   * A list per item of another list (teams → members, repos → collaborators).
-   * Each call fetches one inner page; the outer page is cached so walking its
-   * items doesn't refetch it every time.
-   */
-  private nested<O, R, T>(
-    outerPath: string,
-    outerQuery: Record<string, string>,
-    innerPath: (outer: O) => string,
-    innerQuery: Record<string, string>,
-    map: (outer: O, row: R) => T[],
-  ): Step<T> {
-    return async (pos) => {
-      const outer = await this.outerPage<O>(outerPath, outerQuery, pos.p);
-      const item = outer.rows[pos.i];
-      if (item === undefined) {
-        return outer.hasNext ? { items: [], next: { p: pos.p + 1, i: 0, ip: 1 } } : { items: [] };
-      }
-
-      let rows: R[] = [];
-      let innerHasNext = false;
-      try {
-        const res = await this.http.get<R[]>(innerPath(item), { ...innerQuery, per_page: PER_PAGE, page: pos.ip });
-        rows = res.data;
-        innerHasNext = hasNextPage(res.headers);
-      } catch (err) {
-        // The team or repo was deleted between listing and reading it: nothing to grant.
-        if (!(err instanceof HttpError && err.status === 404)) throw err;
-      }
-
-      const items = rows.flatMap((r) => map(item, r));
-      if (innerHasNext) return { items, next: { p: pos.p, i: pos.i, ip: pos.ip + 1 } };
-      if (pos.i + 1 < outer.rows.length) return { items, next: { p: pos.p, i: pos.i + 1, ip: 1 } };
-      if (outer.hasNext) return { items, next: { p: pos.p + 1, i: 0, ip: 1 } };
-      return { items };
-    };
-  }
-
-  private outerPage<O>(path: string, query: Record<string, string>, page: number): Promise<{ rows: O[]; hasNext: boolean }> {
-    const key = `${path}?${new URLSearchParams(query).toString()}#${page}`;
-    let hit = this.outerCache.get(key);
-    if (!hit) {
-      hit = this.http.get<unknown[]>(path, { ...query, per_page: PER_PAGE, page }).then(({ data, headers }) => ({
-        rows: data,
-        hasNext: hasNextPage(headers),
-      }));
-      hit.catch(() => this.outerCache.delete(key)); // don't cache failures
-      this.outerCache.set(key, hit);
-      if (this.outerCache.size > OUTER_CACHE_SIZE) {
-        const oldest = this.outerCache.keys().next().value;
-        if (oldest !== undefined) this.outerCache.delete(oldest);
-      }
-    }
-    return hit as Promise<{ rows: O[]; hasNext: boolean }>;
   }
 }
 

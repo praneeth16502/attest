@@ -1,7 +1,11 @@
 import type { Db, ObjectId } from "mongodb";
 import { C, type Connector as ConnectorDoc } from "../db/collections.js";
 import type { LoadedConnector } from "../sync/engine.js";
+import { readFileSync } from "node:fs";
 import { GitHubConnector } from "./github.js";
+import type { ServiceAccountKey } from "./googleAuth.js";
+import { GoogleWorkspaceConnector } from "./googleWorkspace.js";
+import { SlackConnector } from "./slack.js";
 import type { Connector } from "./types.js";
 
 /** Builds a connector from its stored settings; secrets come from the environment, never Mongo. */
@@ -13,6 +17,19 @@ export function createConnector(doc: ConnectorDoc, env: NodeJS.ProcessEnv = proc
       if (!token) throw new Error("GITHUB_TOKEN is not set");
       if (!org) throw new Error(`connector ${doc._id.toHexString()} has no config.org`);
       return new GitHubConnector({ org, token });
+    }
+    case "google_workspace": {
+      const keyFile = env.GOOGLE_SERVICE_ACCOUNT_FILE;
+      const adminEmail = doc.config.adminEmail;
+      if (!keyFile) throw new Error("GOOGLE_SERVICE_ACCOUNT_FILE is not set");
+      if (!adminEmail) throw new Error(`connector ${doc._id.toHexString()} has no config.adminEmail`);
+      const key = JSON.parse(readFileSync(keyFile, "utf8")) as ServiceAccountKey;
+      return new GoogleWorkspaceConnector({ key, adminEmail });
+    }
+    case "slack": {
+      const token = env.SLACK_BOT_TOKEN;
+      if (!token) throw new Error("SLACK_BOT_TOKEN is not set");
+      return new SlackConnector({ token });
     }
     default:
       throw new Error(`connector type ${doc.type} is not implemented yet`);

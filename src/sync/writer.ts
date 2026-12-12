@@ -51,8 +51,10 @@ interface AccountRow {
   identityId: ObjectId | undefined;
 }
 
-async function writeAccounts(ctx: WriteContext, rows: AccountRow[]): Promise<WriteResult> {
-  if (rows.length === 0) return EMPTY;
+async function writeAccounts(ctx: WriteContext, input: AccountRow[]): Promise<WriteResult> {
+  if (input.length === 0) return EMPTY;
+  // A page can repeat a record (e.g. one OAuth app seen under several users): last one wins.
+  const rows = [...new Map(input.map((r) => [r.user.externalId, r])).values()];
   const accounts = ctx.db.collection(C.accounts);
   const existing = new Map<string, Document>();
   const found = accounts.find(
@@ -92,28 +94,58 @@ async function writeAccounts(ctx: WriteContext, rows: AccountRow[]): Promise<Wri
   return { written: ops.length, unchanged: unchanged.length, unresolved: 0 };
 }
 
-/** Humans: resolve (or create) the identity by email, then write the accounts. */
+/**
+ * Humans: resolve (or create) the identity by email, then write the accounts.
+ * An authoritative source (`user.person`) also sets department, status and
+ * manager; managers are created as placeholder identities if not seen yet.
+ */
 export async function writeUsers(ctx: WriteContext, users: SourceUser[]): Promise<WriteResult> {
   const identities = ctx.db.collection(C.identities);
   const byEmail = new Map<string, SourceUser>();
   for (const u of users) if (u.email) byEmail.set(u.email.toLowerCase(), u);
+  const managerEmails = new Set<string>();
+  for (const u of byEmail.values()) {
+    const m = u.person?.managerEmail?.toLowerCase();
+    if (m) managerEmails.add(m);
+  }
 
   const idByEmail = new Map<string, ObjectId>();
-  if (byEmail.size > 0) {
+  const emails = new Set([...byEmail.keys(), ...managerEmails]);
+  if (emails.size > 0) {
     await identities.bulkWrite(
-      [...byEmail].map(([email, u]) => ({
-        updateOne: {
-          filter: { email },
-          update: { $setOnInsert: { kind: "human", email, displayName: u.displayName ?? u.username, status: "active" } },
-          upsert: true,
-        },
-      })),
+      [...emails].map((email) => {
+        const u = byEmail.get(email);
+        const person = defined({ department: u?.person?.department, status: u?.person?.status });
+        return {
+          updateOne: {
+            filter: { email },
+            update: {
+              $setOnInsert: defined({
+                kind: "human",
+                email,
+                displayName: u ? (u.displayName ?? u.username) : email,
+                status: person.status === undefined ? "active" : undefined,
+              }),
+              ...(Object.keys(person).length > 0 ? { $set: person } : {}),
+            },
+            upsert: true,
+          },
+        };
+      }),
       { ordered: false },
     );
-    for await (const doc of identities.find({ email: { $in: [...byEmail.keys()] } }, { projection: { email: 1 } })) {
+    for await (const doc of identities.find({ email: { $in: [...emails] } }, { projection: { email: 1 } })) {
       idByEmail.set(doc.email as string, doc._id as ObjectId);
     }
   }
+
+  const managerOps: AnyBulkWriteOperation[] = [];
+  for (const [email, u] of byEmail) {
+    const managerId = u.person?.managerEmail ? idByEmail.get(u.person.managerEmail.toLowerCase()) : undefined;
+    const id = idByEmail.get(email);
+    if (managerId && id) managerOps.push({ updateOne: { filter: { _id: id }, update: { $set: { managerId } } } });
+  }
+  if (managerOps.length > 0) await identities.bulkWrite(managerOps, { ordered: false });
 
   return writeAccounts(
     ctx,
@@ -131,8 +163,9 @@ const NHI_STATUS: Record<SourceUser["status"], IdentityStatus> = {
  * Non-human identities: one identity per (app, externalId), linked to its human
  * owner when the source says who that is. Runs after users so owners resolve.
  */
-export async function writeNonHumanIdentities(ctx: WriteContext, nhis: SourceNonHumanIdentity[]): Promise<WriteResult> {
-  if (nhis.length === 0) return EMPTY;
+export async function writeNonHumanIdentities(ctx: WriteContext, input: SourceNonHumanIdentity[]): Promise<WriteResult> {
+  if (input.length === 0) return EMPTY;
+  const nhis = [...new Map(input.map((n) => [n.externalId, n])).values()];
   const identities = ctx.db.collection(C.identities);
 
   const ownerByExternalId = new Map<string, ObjectId>();
@@ -179,8 +212,9 @@ export async function writeNonHumanIdentities(ctx: WriteContext, nhis: SourceNon
 
 // ------------------------------------------------------------ entitlements
 
-export async function writeEntitlements(ctx: WriteContext, ents: SourceEntitlement[]): Promise<WriteResult> {
-  if (ents.length === 0) return EMPTY;
+export async function writeEntitlements(ctx: WriteContext, input: SourceEntitlement[]): Promise<WriteResult> {
+  if (input.length === 0) return EMPTY;
+  const ents = [...new Map(input.map((e) => [e.externalId, e])).values()];
   const coll = ctx.db.collection(C.entitlements);
   const existing = new Map<string, Document>();
   const found = coll.find(

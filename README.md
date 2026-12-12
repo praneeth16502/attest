@@ -2,7 +2,7 @@
 
 **Access reviews people can trust.** Attest syncs identities and entitlements from SaaS apps (people, service accounts and AI agents), finds risky access, and gives reviewers a keep / revoke / downscope recommendation with cited evidence. Reviewers then spend their time on the risky 10%, not on rubber-stamping the other 90%.
 
-> 🚧 Work in progress. Done so far: skeleton, data model, sync engine, GitHub connector.
+> 🚧 Work in progress. Done so far: skeleton, data model, sync engine, GitHub / Google Workspace / Slack connectors.
 
 ## The problem
 
@@ -33,23 +33,33 @@ See [ADR-002](docs/adr/002-sync-engine.md). One BullMQ job per (connector, resou
 
 | | GitHub | Google Workspace | Slack | Synthetic |
 |---|---|---|---|---|
-| Users | ✅ members + outside collaborators | ⏳ | ⏳ | ⏳ |
-| Non-human identities | ✅ App installations | ⏳ | ⏳ | ⏳ |
-| Email (identity linking) | ❌ hidden by GitHub | ⏳ | ⏳ | ⏳ |
-| Last login | ❌ Enterprise audit log | ⏳ | ⏳ | ⏳ |
-| Per-grant last used | ❌ Enterprise audit log | ⏳ | ⏳ | ⏳ |
-| NHI owner | ❌ not in the API | ⏳ | ⏳ | ⏳ |
+| Users | ✅ members + outside collaborators | ✅ | ✅ incl. guests | ⏳ |
+| Non-human identities | ✅ App installations | ✅ third-party OAuth apps | ✅ bot users | ⏳ |
+| Email (identity linking) | ❌ hidden by GitHub | ✅ | ✅ | ⏳ |
+| Department, manager | ❌ | ✅ (source of truth) | ❌ | ⏳ |
+| Last login | ❌ Enterprise audit log | ✅ | ❌ paid plan | ⏳ |
+| Per-grant last used | ❌ Enterprise audit log | ❌ Reports API, later | ❌ | ⏳ |
+| NHI owner | ❌ not in the API | ❌ | ❌ Enterprise Grid | ⏳ |
+
+Details and the reasons behind each ❌ are in [ADR-002](docs/adr/002-sync-engine.md#what-each-connector-cant-see).
 
 Findings that need data a source doesn't have (e.g. dormant access on GitHub) come from the synthetic connector in the demo, and the README says so wherever it matters.
 
-### Sync a GitHub org
+### Run a sync
 
-Needs a token with `read:org` (an org owner's token sees outside collaborators and App installations).
+Needs MongoDB and Redis (`docker compose up -d mongo redis`, or the free tiers of Atlas and Redis Cloud in `.env`).
 
 ```bash
-docker compose up -d mongo redis
-GITHUB_TOKEN=... npm run sync -- --github-org <your-org>
+GITHUB_TOKEN=...                                   npm run sync -- github --org <org>
+GOOGLE_SERVICE_ACCOUNT_FILE=./key.json             npm run sync -- google_workspace --admin-email <admin@domain>
+SLACK_BOT_TOKEN=xoxb-...                           npm run sync -- slack --workspace <name>
 ```
+
+- **GitHub:** a token with `read:org`. An org owner's token also sees outside collaborators and App installations.
+- **Google Workspace:** a service account with domain-wide delegation for the scopes in [`googleWorkspace.ts`](src/connectors/googleWorkspace.ts), impersonating an admin.
+- **Slack:** a bot token with `users:read`, `users:read.email`, `usergroups:read` and `groups:read`.
+
+Sync Google Workspace first if you can: it's the source of truth for people, and it links everyone's other accounts by email.
 
 ## Run locally
 
@@ -77,7 +87,8 @@ npm test
 | Skeleton, CI, Docker Compose | ✅ |
 | Data model + indexes (ADR-001) | ✅ |
 | Sync engine + GitHub connector (ADR-002) | ✅ |
-| Google Workspace + Slack connectors | ⏳ |
+| Google Workspace + Slack connectors | ✅ |
+| Synthetic connector (scale + demo) | ⏳ |
 | Risk engine | ⏳ |
 | Campaigns, routing, SoD exemptions | ⏳ |
 | AI recommender + evals | ⏳ |

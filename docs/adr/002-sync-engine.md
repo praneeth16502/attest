@@ -90,9 +90,25 @@ interface Connector {
 
 Connectors return plain source records keyed by external id, and know nothing about Mongo. `capabilities` is explicit, so the README can show what each source really provides and the risk engine can tell "never used" from "the source doesn't say".
 
-For APIs with nested lists, the GitHub connector uses a small stage machine. Its cursor is `{stage, outerPage, index, innerPage}`, base64url-encoded, and the outer page is cached in memory while its items are walked, so it isn't fetched again for every inner page.
+All three connectors share one small stage machine ([`src/connectors/stages.ts`](../../src/connectors/stages.ts)). A resource is a list of stages: fixed items, a paged list, or a nested list (teams → members, users → OAuth tokens, channels → members). The cursor is `{stage, outerToken, index, innerToken}`, base64url-encoded. Tokens are opaque strings, so GitHub's page numbers, Google's `pageToken` and Slack's `next_cursor` all fit the same machine. The outer page is cached while its items are walked, so it isn't fetched again for every inner page.
 
-## What the GitHub connector can't see
+Each provider signals rate limits differently, and the HTTP client maps all of them onto `RateLimitedError`:
+
+| Provider | Signal |
+|---|---|
+| GitHub | `429`, or `403` + `Retry-After` / `x-ratelimit-remaining: 0` |
+| Google | `429`, or `403` with reason `rateLimitExceeded` / `userRateLimitExceeded` in the body (no `Retry-After`; waits 30 s) |
+| Slack | `429` + `Retry-After`, or HTTP 200 with `ok: false, error: "ratelimited"` |
+
+Slack reports most errors as HTTP 200 with `ok: false`, so `SlackApiError` maps its codes onto HTTP statuses: `invalid_auth` → 401 (fail now), `missing_scope` → 403, `channel_not_found` → 404 (treated as gone), `internal_error` → 500 (retry).
+
+## People across apps
+
+Google Workspace is authoritative for people. Its users carry `person: {department, managerEmail, status}`, which the normaliser writes onto the identity. Other sources never set `person`, so a Slack account can't overwrite a department. Every source that has an email links its accounts to the identity with that email. A manager who hasn't been synced yet is created as a placeholder identity, so `managerId` resolves right away.
+
+## What each connector can't see
+
+### GitHub
 
 | Data | Available? | Why |
 |---|---|---|
@@ -101,6 +117,31 @@ For APIs with nested lists, the GitHub connector uses a small stage machine. Its
 | Last login, per-grant last use | ❌ | needs the Enterprise audit log |
 | Who installed an App (NHI owner) | ❌ | not in the installations API |
 | Access via team → repo | ⏳ | teams are modelled as groups; expanding team repo permissions into `source: group` grants is next |
+
+### Google Workspace
+
+Service account with domain-wide delegation, impersonating an admin. A Workspace trial works; a free Gmail account doesn't.
+
+| Data | Available? | Notes |
+|---|---|---|
+| Users, department, manager, suspension, last login | ✅ | Directory API |
+| Admin roles (direct) and group membership | ✅ | group-assigned roles and nested groups not expanded yet |
+| Third-party OAuth apps and their scopes | ✅ | one request per user (`tokens.list`) |
+| Group members outside the domain | ❌ | no user record, so counted as unresolved |
+| Per-grant last used | ❌ | needs the Reports API (token activity); a later addition |
+| GCP service accounts | ❌ | they live in Cloud IAM, not Workspace |
+
+### Slack
+
+Bot token with `users:read`, `users:read.email`, `usergroups:read`, `groups:read`.
+
+| Data | Available? | Notes |
+|---|---|---|
+| Users with email, roles, guests, bots | ✅ | `users.list` |
+| User groups | 💲 | paid plans only; empty on free |
+| Private channels and members | ⚠️ | only channels the bot has been added to |
+| Last login | ❌ | `team.accessLogs` needs a paid plan |
+| Installed apps and their scopes, bot owners | ❌ | `admin.apps.*` needs Enterprise Grid |
 
 ## Consequences
 

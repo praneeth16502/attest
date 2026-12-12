@@ -1,4 +1,4 @@
-import type { ConnectorType, EntitlementType, IdentityKind, RiskLevel, SyncResource } from "../db/collections.js";
+import type { ConnectorType, EntitlementType, IdentityKind, IdentityStatus, RiskLevel, SyncResource } from "../db/collections.js";
 
 /**
  * Raw records as a connector reports them, before normalisation.
@@ -13,6 +13,16 @@ export interface SourceUser {
   status: "active" | "suspended" | "deleted";
   createdAt?: Date;
   lastLoginAt?: Date;
+  /**
+   * HR attributes, set only by a source that is authoritative for people
+   * (Google Workspace). Other sources leave them out so they never overwrite it.
+   */
+  person?: {
+    department?: string;
+    managerEmail?: string;
+    /** e.g. a suspended Workspace user is a suspended person, not just a suspended account. */
+    status?: IdentityStatus;
+  };
   /** Fields the source has that the canonical model doesn't (kept in raw staging). */
   raw: Record<string, unknown>;
 }

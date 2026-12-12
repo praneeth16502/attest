@@ -189,6 +189,36 @@ describe("SyncEngine", () => {
     expect(await db.collection(C.identities).countDocuments()).toBe(3);
   });
 
+  it("links one person across apps by email, with HR attributes from the authoritative source", async () => {
+    // App 1 plays Google Workspace: authoritative for people.
+    source.users = [
+      { ...user("g-alice", "alice@example.com"), person: { department: "Finance", managerEmail: "boss@example.com", status: "active" } },
+    ];
+    source.nhis = [];
+    source.grants = [];
+    await sync();
+
+    // App 2 plays Slack: same person, different id and case, no HR attributes.
+    const slackApp = new ObjectId();
+    const slackConnector = new ObjectId();
+    await db.collection<ConnectorDoc>(C.connectors).insertOne({ _id: slackConnector, appId: slackApp, type: "slack", config: {} });
+    source = new StaticConnector();
+    source.users = [user("S-ALICE", "ALICE@example.com")];
+    const runId = await engine.startRun(slackConnector);
+    await drain();
+    expect((await db.collection<SyncRun>(C.syncRuns).findOne({ _id: runId }))?.status).toBe("succeeded");
+
+    const people = await db.collection(C.identities).find({ kind: "human" }).toArray();
+    const alice = people.find((p) => p.email === "alice@example.com");
+    const boss = people.find((p) => p.email === "boss@example.com");
+    expect(people).toHaveLength(2); // alice + her manager (a placeholder until Workspace syncs them)
+    expect(alice).toMatchObject({ department: "Finance", status: "active" });
+    expect(alice?.managerId).toEqual(boss?._id);
+
+    const accounts = await db.collection(C.accounts).find({ identityId: alice!._id }).toArray();
+    expect(accounts.map((a) => a.externalId).sort()).toEqual(["S-ALICE", "g-alice"]);
+  });
+
   it("marks the run partial on a failed resource and does not tombstone", async () => {
     await sync();
     source.grants = []; // would tombstone every grant if the sweep ran...
