@@ -54,6 +54,37 @@ export const DEPARTMENTS = [
 ] as const;
 const DEPT_WEIGHTS = [30, 18, 8, 6, 12, 4, 3, 7, 6, 6];
 
+// Ordinary first and last names, combined by hash: readable in a demo, and nobody in particular.
+const FIRST = [
+  "Ava", "Noah", "Priya", "Mateo", "Chloe", "Kwame", "Mei", "Lucas", "Amara", "Jonas", "Sofia", "Ravi", "Hannah", "Diego", "Yuki", "Omar",
+  "Elena", "Theo", "Nadia", "Samuel", "Leila", "Ethan", "Ines", "Kofi", "Grace", "Arjun", "Maya", "Felix", "Zara", "Daniel", "Aiko", "Marcus",
+  "Isla", "Tomás", "Freya", "Hassan", "Lena", "Oscar", "Nia", "Victor", "Rosa", "Kenji", "Clara", "Idris", "Julia", "Mohan", "Elsa", "Andre",
+] as const;
+const LAST = [
+  "Okafor", "Lindqvist", "Patel", "Moreau", "Nakamura", "Alvarez", "Chen", "Haddad", "Kowalski", "Mensah", "Rossi", "Fischer", "Iyer", "Brennan",
+  "Santos", "Novak", "Kimura", "Osei", "Varga", "Reyes", "Holm", "Dubois", "Sharma", "Becker", "Costa", "Murphy", "Tanaka", "Abara", "Jensen",
+  "Silva", "Petrov", "Nguyen", "Walsh", "Ortiz", "Larsen", "Kaur", "Bianchi", "Adeyemi", "Schmidt", "Park", "Quinn", "Mbeki", "Duarte", "Weiss",
+] as const;
+
+/** Tool names by the department that mostly uses them (made up, so no real product is implied). */
+const APP_NAMES: Record<string, readonly string[]> = {
+  Engineering: ["Code Review", "CI Pipelines", "Cloud Console", "Feature Flags", "Error Tracker", "Log Search", "Container Registry", "Incident Pager", "Secrets Vault", "Build Cache"],
+  Sales: ["Sales CRM", "Quote Builder", "Deal Desk", "Contract Signing", "Lead Router"],
+  Marketing: ["Campaign Studio", "Web CMS", "Ad Accounts", "Social Scheduler"],
+  Finance: ["Expense Reports", "Billing Portal", "Treasury", "Tax Filing"],
+  Support: ["Help Desk", "Live Chat", "Knowledge Base", "Call Center"],
+  HR: ["Payroll", "Recruiting", "Benefits Portal", "Performance Reviews"],
+  Legal: ["Contract Vault", "eDiscovery", "Policy Library"],
+  Operations: ["Procurement", "Asset Inventory", "Facilities Booking", "Vendor Portal"],
+  Product: ["Roadmap Board", "Design Files", "User Research", "Product Analytics"],
+  Data: ["Data Warehouse", "BI Dashboards", "Notebook Server", "ETL Scheduler"],
+};
+
+const NHI_PURPOSES = [
+  "invoice-triage", "release", "backup", "billing-sync", "lead-scoring", "ticket-routing", "deploy", "reporting", "access-sync", "on-call",
+  "data-export", "metrics", "doc-summarizer", "pr-review", "churn-alerts", "payroll-sync", "contract-review", "search-indexer",
+] as const;
+
 export const DIRECTORY_APP = 0;
 export const FINANCE_APP = 1;
 const CORE_APPS = new Set([2, 3, 4]);
@@ -112,7 +143,7 @@ const S = {
   outlier: 10, outlierPick: 11, login: 12, loginDays: 13, used: 14, usedDays: 15, finRole: 16,
   sod: 17, nhiApp: 18, nhiKind: 19, nhiOwner: 20, nhiShared: 21, nhiSharedPick: 22, nhiRead: 23,
   nhiWrite: 24, nhiAdmin: 25, nhiSusp: 26, home: 27, homeCount: 28, cApps: 29, cApp: 30, cRole: 31,
-  cSens: 32, departedKeep: 33, nhiUsed: 34, owner: 35, ownerless: 36,
+  cSens: 32, departedKeep: 33, nhiUsed: 34, owner: 35, ownerless: 36, first: 37, last: 38, nhiName: 39,
 } as const;
 
 export class World {
@@ -158,7 +189,7 @@ export class World {
   person(i: number): Person {
     if (i >= this.params.people) {
       const c = i - this.params.people;
-      return { index: i, email: `c${c}@partner.test`, name: `Contractor ${c}`, department: "External", status: "active", contractor: true };
+      return { index: i, email: `c${c}@partner.test`, name: `${this.fullName(i)} (contractor)`, department: "External", status: "active", contractor: true };
     }
     const department = this.department(i);
     const r = this.rand(S.status, i);
@@ -170,7 +201,7 @@ export class World {
     return {
       index: i,
       email: `p${i}@acme.test`,
-      name: `Person ${i}`,
+      name: this.fullName(i),
       department,
       ...(manager !== i ? { managerIndex: manager } : {}),
       status,
@@ -190,11 +221,36 @@ export class World {
     return [...homes];
   }
 
+  fullName(i: number): string {
+    return `${this.pick(FIRST, S.first, i)} ${this.pick(LAST, S.last, i)}`;
+  }
+
+  private readonly appNameCache = new Map<number, string>();
+
+  /** A department-appropriate tool name; the nth app for a department takes the nth name in its list. */
   appName(app: number): string {
     if (app === DIRECTORY_APP) return "HR Directory";
     if (app === FINANCE_APP) return "Finance ERP";
     if (CORE_APPS.has(app)) return ["Mail", "Chat", "Wiki"][app - 2]!;
-    return `App ${app} (${this.homeDepartments(app).join(", ")})`;
+    const cached = this.appNameCache.get(app);
+    if (cached) return cached;
+    const dept = this.homeDepartments(app)[0]!;
+    let ordinal = 0;
+    for (let a = 0; a < app; a++) if (!CORE_APPS.has(a) && a !== DIRECTORY_APP && a !== FINANCE_APP && this.homeDepartments(a)[0] === dept) ordinal++;
+    const pool = APP_NAMES[dept] ?? [dept];
+    const base = pool[ordinal % pool.length]!;
+    const name = ordinal < pool.length ? base : `${base} ${Math.floor(ordinal / pool.length) + 1}`;
+    this.appNameCache.set(app, name);
+    return name;
+  }
+
+  /** e.g. "deploy-bot", "svc-billing-sync", "Invoice triage agent". */
+  nhiName(j: number, kind: string): string {
+    const purpose = this.pick(NHI_PURPOSES, S.nhiName, j);
+    const n = Math.floor(j / NHI_PURPOSES.length) + 1;
+    if (kind === "agent") return `${purpose[0]!.toUpperCase()}${purpose.slice(1).replace(/-/g, " ")} agent ${n}`;
+    if (kind === "bot") return `${purpose}-bot-${n}`;
+    return `svc-${purpose}-${n}`;
   }
 
   /**

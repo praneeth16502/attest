@@ -11,7 +11,7 @@
     "dev": "tsx watch src/server.ts",
     "build": "tsc -p tsconfig.build.json",
     "start": "node dist/server.js",
-    "typecheck": "tsc --noEmit",
+    "typecheck": "tsc --noEmit && tsc --noEmit -p web",
     "test": "vitest run",
     "db:indexes": "tsx scripts/ensure-indexes.ts",
     "sync": "tsx scripts/sync.ts",
@@ -21,21 +21,38 @@
     "recommend": "tsx scripts/recommend.ts",
     "report": "tsx scripts/report.ts",
     "charts": "tsx scripts/charts.ts",
-    "record-demo": "tsx scripts/record-demo.ts"
+    "record-demo": "tsx scripts/record-demo.ts",
+    "web": "vite",
+    "build:web": "vite build",
+    "demo": "vite build && tsx scripts/demo.ts",
+    "capture": "tsx scripts/capture.ts"
   },
   "dependencies": {
-    "@anthropic-ai/sdk": "^1.20.0",
-    "bullmq": "^5.34.0",
-    "fastify": "^5.2.0",
-    "ioredis": "^5.4.2",
-    "mongodb": "^6.12.0",
-    "zod": "^3.24.1"
+    "@anthropic-ai/sdk": "1.20.0",
+    "@fastify/static": "11.0.0",
+    "@fontsource/ibm-plex-mono": "5.3.2",
+    "@fontsource/public-sans": "5.3.1",
+    "bullmq": "5.81.6",
+    "fastify": "5.12.9",
+    "ioredis": "5.11.1",
+    "mongodb": "6.22.0",
+    "react": "19.3.1",
+    "react-dom": "19.3.1",
+    "zod": "3.25.76"
   },
   "devDependencies": {
-    "@types/node": "^22.10.0",
-    "mongodb-memory-server": "^12.0.0",
-    "tsx": "^4.19.2",
-    "typescript": "^5.7.2",
-    "vitest": "^2.1.8"
+    "@types/node": "22.20.8",
+    "@types/pngjs": "6.0.5",
+    "@types/react": "19.3.3",
+    "@types/react-dom": "19.3.0",
+    "@vitejs/plugin-react": "4.7.0",
+    "gifenc": "1.0.3",
+    "mongodb-memory-server": "12.0.0",
+    "pngjs": "7.0.0",
+    "puppeteer-core": "26.1.0",
+    "tsx": "4.23.15",
+    "typescript": "5.9.3",
+    "vite": "5.4.21",
+    "vitest": "2.1.9"
   }
 }

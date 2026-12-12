@@ -1,3 +1,6 @@
+import { mkdtemp, writeFile } from "node:fs/promises";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
 import { MongoMemoryServer } from "mongodb-memory-server";
 import { MongoClient, ObjectId, type Db } from "mongodb";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
@@ -58,7 +61,7 @@ const as = (user: ObjectId | undefined) => (user ? { "x-attest-user": user.toHex
 async function newCampaign(body: Record<string, unknown> = {}): Promise<Campaign> {
   const res = await app.inject({
     method: "POST",
-    url: "/campaigns",
+    url: "/api/campaigns",
     payload: { name: "Q4 review", dueAt: new Date(NOW.getTime() + 30 * DAY).toISOString(), ...body },
   });
   expect(res.statusCode).toBe(201);
@@ -111,7 +114,7 @@ describe("review API", () => {
     const seen: ReviewItem[] = [];
     let after: string | undefined;
     do {
-      const res = await app.inject({ method: "GET", url: `/campaigns/${c._id}/queue?limit=7${after ? `&after=${after}` : ""}`, headers: as(reviewer) });
+      const res = await app.inject({ method: "GET", url: `/api/campaigns/${c._id}/queue?limit=7${after ? `&after=${after}` : ""}`, headers: as(reviewer) });
       expect(res.statusCode).toBe(200);
       const body = res.json();
       seen.push(...body.items);
@@ -129,18 +132,18 @@ describe("review API", () => {
     const item = (await items(c._id)).find((i) => i.reviewerId && i.recommendation.value === "revoke")!;
     const stranger = new ObjectId();
 
-    expect((await app.inject({ method: "GET", url: `/review-items/${item._id}`, headers: as(item.reviewerId) })).json().findings.length).toBeGreaterThan(0);
+    expect((await app.inject({ method: "GET", url: `/api/review-items/${item._id}`, headers: as(item.reviewerId) })).json().findings.length).toBeGreaterThan(0);
     clock = new Date(NOW.getTime() + 12_000); // 12 s later
 
-    const denied = await app.inject({ method: "POST", url: `/review-items/${item._id}/decision`, headers: as(stranger), payload: { decision: "keep" } });
+    const denied = await app.inject({ method: "POST", url: `/api/review-items/${item._id}/decision`, headers: as(stranger), payload: { decision: "keep" } });
     expect(denied.statusCode).toBe(403);
 
-    const ok = await app.inject({ method: "POST", url: `/review-items/${item._id}/decision`, headers: as(item.reviewerId), payload: { decision: "revoke" } });
+    const ok = await app.inject({ method: "POST", url: `/api/review-items/${item._id}/decision`, headers: as(item.reviewerId), payload: { decision: "revoke" } });
     expect(ok.statusCode).toBe(201);
     expect(ok.json().decision).toMatchObject({ msToDecide: 12_000, agreedWithRecommendation: true });
     expect(ok.json().remediationTask.dryRunPlan).toContain(item.display.entitlementName);
 
-    const again = await app.inject({ method: "POST", url: `/review-items/${item._id}/decision`, headers: as(item.reviewerId), payload: { decision: "revoke" } });
+    const again = await app.inject({ method: "POST", url: `/api/review-items/${item._id}/decision`, headers: as(item.reviewerId), payload: { decision: "revoke" } });
     expect(again.statusCode).toBe(409);
     clock = NOW;
   });
@@ -150,7 +153,7 @@ describe("review API", () => {
     const sodItems = (await items(c._id)).filter((i) => i.findingTypes.includes("sod_conflict") && i.reviewerId);
     expect(sodItems.length).toBeGreaterThanOrEqual(2);
     const [withExemption, without] = sodItems as [ReviewItem, ReviewItem];
-    const decideUrl = (i: ReviewItem) => `/review-items/${i._id}/decision`;
+    const decideUrl = (i: ReviewItem) => `/api/review-items/${i._id}/decision`;
 
     const tooLong = await app.inject({
       method: "POST",
@@ -180,7 +183,7 @@ describe("review API", () => {
 
     // keeping one without an exemption is allowed but counted
     await app.inject({ method: "POST", url: decideUrl(without), headers: as(without.reviewerId), payload: { decision: "keep" } });
-    const metrics = (await app.inject({ method: "GET", url: `/campaigns/${c._id}/metrics` })).json();
+    const metrics = (await app.inject({ method: "GET", url: `/api/campaigns/${c._id}/metrics` })).json();
     expect(metrics.sodCertifiedWithoutExemption).toBe(1);
     expect(metrics.decisions.keep).toBe(2);
     expect(metrics.rubberStampRate).toBe(1); // both kept without ever opening the item
@@ -194,22 +197,62 @@ describe("review API", () => {
     const accountsInApp = await db.collection(C.accounts).distinct("identityId", { appId: item.appId });
     const outsider = await db.collection(C.identities).findOne({ kind: "human", status: "active", _id: { $nin: accountsInApp } });
 
-    const refused = await app.inject({ method: "POST", url: `/review-items/${item._id}/reassign`, payload: { reviewerId: outsider!._id.toHexString() } });
+    const refused = await app.inject({ method: "POST", url: `/api/review-items/${item._id}/reassign`, payload: { reviewerId: outsider!._id.toHexString() } });
     expect(refused.statusCode).toBe(409);
     expect(refused.json()).toMatchObject({ error: "likely_wrong_approver", warnings: ["no_relationship"] });
 
-    const self = await app.inject({ method: "POST", url: `/review-items/${item._id}/reassign`, payload: { reviewerId: item.identityId!.toHexString() } });
+    const self = await app.inject({ method: "POST", url: `/api/review-items/${item._id}/reassign`, payload: { reviewerId: item.identityId!.toHexString() } });
     expect(self.json().warnings).toContain("self_review");
 
-    const forced = await app.inject({ method: "POST", url: `/review-items/${item._id}/reassign`, payload: { reviewerId: outsider!._id.toHexString(), force: true } });
+    const forced = await app.inject({ method: "POST", url: `/api/review-items/${item._id}/reassign`, payload: { reviewerId: outsider!._id.toHexString(), force: true } });
     expect(forced.statusCode).toBe(200);
     expect(forced.json().item.routing).toEqual({ reason: "reassigned", warnings: ["no_relationship"] });
   });
 
-  it("validates input", async () => {
-    expect((await app.inject({ method: "GET", url: "/campaigns/not-an-id" })).statusCode).toBe(400);
-    expect((await app.inject({ method: "POST", url: "/campaigns", payload: { name: "x", dueAt: "2020-01-01" } })).statusCode).toBe(422);
+  it("lists reviewers by risk left, filters the queue by priority, and searches people", async () => {
     const c = await newCampaign();
-    expect((await app.inject({ method: "GET", url: `/campaigns/${c._id}/queue` })).statusCode).toBe(400); // no acting user
+    const all = await items(c._id);
+    const reviewers = (await app.inject({ method: "GET", url: `/api/campaigns/${c._id}/reviewers` })).json() as {
+      reviewerId: string;
+      name: string;
+      total: number;
+      pending: number;
+      attentionPending: number;
+    }[];
+    expect(reviewers.reduce((s, r) => s + r.total, 0)).toBe(all.length);
+    expect(reviewers.every((r) => r.name.length > 0)).toBe(true);
+    for (let i = 1; i < reviewers.length; i++) expect(reviewers[i - 1]!.attentionPending).toBeGreaterThanOrEqual(reviewers[i]!.attentionPending);
+
+    const busiest = reviewers.find((r) => r.reviewerId !== "unassigned" && r.attentionPending > 0)!;
+    const q = (await app.inject({ method: "GET", url: `/api/campaigns/${c._id}/queue?priority=attention&limit=200`, headers: { "x-attest-user": busiest.reviewerId } })).json();
+    expect(q.items.length).toBe(busiest.attentionPending);
+    expect(q.items.every((x: ReviewItem) => x.priority === "attention")).toBe(true);
+
+    const someone = all.find((x) => x.reviewerId)!;
+    const person = await db.collection(C.identities).findOne({ _id: someone.reviewerId });
+    const found = (await app.inject({ method: "GET", url: `/api/identities?q=${encodeURIComponent(person!.displayName)}` })).json();
+    expect(found.some((p: { _id: string }) => p._id === person!._id.toHexString())).toBe(true);
+    expect((await app.inject({ method: "GET", url: `/api/identities?q=${encodeURIComponent("(.*[")}` })).statusCode).toBe(200);
+  });
+
+  it("serves the dashboard for app routes and JSON 404s under /api", async () => {
+    const dir = await mkdtemp(join(tmpdir(), "attest-web-"));
+    await writeFile(join(dir, "index.html"), "<!doctype html><title>Attest</title>");
+    const web = buildApp({ db, now: () => clock, webRoot: dir });
+    await web.ready();
+    const page = await web.inject({ method: "GET", url: "/campaigns/whatever" });
+    expect(page.statusCode).toBe(200);
+    expect(page.body).toContain("<title>Attest</title>");
+    const missing = await web.inject({ method: "GET", url: "/api/nope" });
+    expect(missing.statusCode).toBe(404);
+    expect(missing.headers["content-type"]).toContain("application/json");
+    await web.close();
+  });
+
+  it("validates input", async () => {
+    expect((await app.inject({ method: "GET", url: "/api/campaigns/not-an-id" })).statusCode).toBe(400);
+    expect((await app.inject({ method: "POST", url: "/api/campaigns", payload: { name: "x", dueAt: "2020-01-01" } })).statusCode).toBe(422);
+    const c = await newCampaign();
+    expect((await app.inject({ method: "GET", url: `/api/campaigns/${c._id}/queue` })).statusCode).toBe(400); // no acting user
   });
 });

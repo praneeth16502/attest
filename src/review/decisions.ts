@@ -28,7 +28,7 @@ export class ReviewError extends Error {
 export const MAX_EXEMPTION_DAYS = 365;
 const DAY = 86_400_000;
 
-async function getItem(db: Db, itemId: ObjectId): Promise<ReviewItem> {
+export async function getItem(db: Db, itemId: ObjectId): Promise<ReviewItem> {
   const item = await db.collection<ReviewItem>(C.reviewItems).findOne({ _id: itemId });
   if (!item) throw new ReviewError(404, "not_found", "review item not found");
   return item;

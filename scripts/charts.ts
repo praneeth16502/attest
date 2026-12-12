@@ -1,77 +1,144 @@
 /**
  * Renders the README infographics from measured numbers, as light and dark SVGs:
  *   docs/results/metrics.json          (npm run report)
+ *   docs/results/full-scale.json       (recorded full-scale run)
  *   docs/results/demo-transcript.json  (npm run record-demo)
  * into docs/img/*-light.svg and *-dark.svg. Nothing here is typed in by hand:
  * re-measure, re-render, and the README follows.
+ *
+ * They share the dashboard's look (its colours, and Public Sans embedded in each
+ * file so GitHub renders it), and every title states the finding, so skimming
+ * the titles alone tells the story.
  *
  *   npm run charts
  */
 import { mkdir, readFile, writeFile } from "node:fs/promises";
 
 // ------------------------------------------------------------------ theme
-// Palette validated with the dataviz skill's validator (CVD, contrast, ordinal ramp) in both modes.
+// Severity is ordered, so it's a single-hue ramp (validated: monotone lightness,
+// visible steps, light end clears the surface), always shown with its word.
 interface Theme {
   name: "light" | "dark";
   surface: string;
   panel: string;
   ink: string;
   ink2: string;
+  line: string;
   grid: string;
-  axis: string;
-  border: string;
-  s1: string; // categorical slot 1: rules / primary
-  s2: string; // categorical slot 2: model
-  muted: string; // routine (de-emphasised part of a whole)
-  ramp: [string, string, string, string]; // severity low → critical
+  accent: string; // Attest: the thing that needs attention, the rules
+  accentInk: string;
+  muted: string; // the routine remainder
+  second: string; // the model, when it has run
+  sev: [string, string, string, string]; // low → critical
   term: { bg: string; bar: string; ink: string; dim: string; prompt: string; ok: string };
 }
 
 const LIGHT: Theme = {
   name: "light",
   surface: "#ffffff",
-  panel: "#f9f9f9",
-  ink: "#191919",
-  ink2: "#666666",
-  grid: "#e7e7e7",
-  axis: "#c2c2c2",
-  border: "rgba(11,11,11,0.10)",
-  s1: "#257de0",
-  s2: "#f47230",
-  muted: "#d4d4d4",
-  ramp: ["#84b9f3", "#338ced", "#1b64be", "#0e3d7e"],
-  term: { bg: "#14161a", bar: "#24272d", ink: "#e6e6e6", dim: "#8b9099", prompt: "#6aabf1", ok: "#53c556" },
+  panel: "#f3f5f8",
+  ink: "#18212b",
+  ink2: "#5a6675",
+  line: "#d9dfe6",
+  grid: "#e8ecf0",
+  accent: "#1d5fc4",
+  accentInk: "#164b9c",
+  muted: "#dde3ea",
+  second: "#c2410c",
+  sev: ["#eb9a82", "#d4583f", "#a8302a", "#651619"],
+  term: { bg: "#141a21", bar: "#222b35", ink: "#e8edf2", dim: "#8995a3", prompt: "#7fa9ec", ok: "#6cc287" },
 };
 
 const DARK: Theme = {
   name: "dark",
-  surface: "#191919",
-  panel: "#0b0b0b",
-  ink: "#efefef",
-  ink2: "#9c9c9c",
-  grid: "#303030",
-  axis: "#474747",
-  border: "rgba(255,255,255,0.10)",
-  s1: "#338ced",
-  s2: "#e76624",
-  muted: "#3a3a3a",
-  ramp: ["#1757ac", "#257de0", "#519ced", "#9dc8f7"],
-  term: { bg: "#0b0c0e", bar: "#1c1e22", ink: "#e6e6e6", dim: "#7d828b", prompt: "#6aabf1", ok: "#53c556" },
+  surface: "#141a21",
+  panel: "#1b232c",
+  ink: "#e8edf2",
+  ink2: "#9aa6b4",
+  line: "#2a3440",
+  grid: "#222b35",
+  accent: "#5b93e6",
+  accentInk: "#8db4f0",
+  muted: "#2b3540",
+  second: "#f08a5d",
+  sev: ["#8e322b", "#bf4a3c", "#e47b64", "#f6c2b0"],
+  term: { bg: "#0e1318", bar: "#1b232c", ink: "#e8edf2", dim: "#7d8996", prompt: "#7fa9ec", ok: "#6cc287" },
 };
 
-const FONT = `system-ui, -apple-system, 'Segoe UI', Helvetica, Arial, sans-serif`;
+const FONT = `'Public Sans', system-ui, -apple-system, 'Segoe UI', sans-serif`;
 const MONO = `ui-monospace, SFMono-Regular, Menlo, Consolas, monospace`;
 const W = 880;
+const PAD = 36;
+
+const fontFace = async () => {
+  const face = async (weight: number) => {
+    const b64 = (await readFile(`node_modules/@fontsource/public-sans/files/public-sans-latin-${weight}-normal.woff2`)).toString("base64");
+    return `@font-face{font-family:'Public Sans';font-weight:${weight};src:url(data:font/woff2;base64,${b64}) format('woff2');}`;
+  };
+  return `<style>${await face(400)}${await face(700)}</style>`;
+};
 
 // ---------------------------------------------------------------- helpers
 const esc = (s: string) => s.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;");
 const fmt = (n: number) => n.toLocaleString("en-US");
 const pct = (x: number, d = 1) => `${(x * 100).toFixed(d)}%`;
-/** Rough rendered width of system-ui text; good enough to place labels. */
-const textW = (s: string, size: number, weight = 400) => s.length * size * (weight >= 600 ? 0.6 : 0.55);
+/** Approximate rendered width of Public Sans; good enough to place labels. */
+const textW = (s: string, size: number, weight = 400) => s.length * size * (weight >= 600 ? 0.61 : 0.56);
 
-function text(x: number, y: number, s: string, o: { size?: number; fill: string; weight?: number; anchor?: "start" | "middle" | "end"; font?: string; extra?: string }) {
+interface TextOpts {
+  size?: number;
+  fill: string;
+  weight?: number;
+  anchor?: "start" | "middle" | "end";
+  font?: string;
+  extra?: string;
+}
+function text(x: number, y: number, s: string, o: TextOpts) {
   return `<text x="${x}" y="${y}" font-family="${o.font ?? FONT}" font-size="${o.size ?? 13}" font-weight="${o.weight ?? 400}" fill="${o.fill}" text-anchor="${o.anchor ?? "start"}"${o.extra ?? ""}>${esc(s)}</text>`;
+}
+
+/** Two runs of text set as one element, so the browser spaces them (no width guessing). */
+function pair(x: number, y: number, a: string, ao: TextOpts, b: string, bo: TextOpts, gap = 8) {
+  const run = (s: string, o: TextOpts, dx = 0) =>
+    `<tspan${dx ? ` dx="${dx}"` : ""} font-size="${o.size ?? 13}" font-weight="${o.weight ?? 400}" fill="${o.fill}">${esc(s)}</tspan>`;
+  return `<text x="${x}" y="${y}" font-family="${FONT}" text-anchor="${ao.anchor ?? "start"}">${run(a, ao)}${run(b, bo, gap)}</text>`;
+}
+
+/** Wraps a title so its lines are about even, instead of leaving one word behind. */
+function balance(s: string, size: number, width: number, weight: number): string[] {
+  const greedy = wrap(s, size, width, weight);
+  if (greedy.length < 2) return greedy;
+  const lo = width / greedy.length;
+  let best = greedy;
+  for (let w = lo; w <= width; w += 8) {
+    const lines = wrap(s, size, w, weight);
+    if (lines.length === greedy.length) {
+      best = lines;
+      break;
+    }
+  }
+  return best;
+}
+
+/** Wraps text to a width; returns the lines. */
+function wrap(s: string, size: number, width: number, weight = 400): string[] {
+  const lines: string[] = [];
+  let line = "";
+  for (const word of s.split(" ")) {
+    const next = line ? `${line} ${word}` : word;
+    if (textW(next, size, weight) > width && line) {
+      lines.push(line);
+      line = word;
+    } else line = next;
+  }
+  if (line) lines.push(line);
+  return lines;
+}
+
+function para(x: number, y: number, s: string, width: number, o: TextOpts & { lead?: number }) {
+  const size = o.size ?? 13;
+  const lines = wrap(s, size, width, o.weight);
+  return { svg: lines.map((l, i) => text(x, y + i * (o.lead ?? size * 1.45), l, o)).join(""), height: lines.length * (o.lead ?? size * 1.45) };
 }
 
 /** A horizontal bar: square at the baseline, 4px rounded data end. */
@@ -81,41 +148,89 @@ function bar(x: number, y: number, w: number, h: number, fill: string, roundEnd 
   return `<path d="M${x},${y} h${w - r} a${r},${r} 0 0 1 ${r},${r} v${h - 2 * r} a${r},${r} 0 0 1 -${r},${r} h-${w - r} z" fill="${fill}"/>`;
 }
 
+let FONT_CSS = "";
+
 function frame(t: Theme, h: number, title: string, desc: string, body: string) {
-  return `<svg xmlns="http://www.w3.org/2000/svg" width="${W}" height="${h}" viewBox="0 0 ${W} ${h}" role="img" aria-labelledby="t d">
+  return `<svg xmlns="http://www.w3.org/2000/svg" width="${W}" height="${Math.round(h)}" viewBox="0 0 ${W} ${Math.round(h)}" role="img" aria-labelledby="t d">
 <title id="t">${esc(title)}</title>
 <desc id="d">${esc(desc)}</desc>
-<rect x="0.5" y="0.5" width="${W - 1}" height="${h - 1}" rx="12" fill="${t.surface}" stroke="${t.border}"/>
+${FONT_CSS}
+<rect x="0.5" y="0.5" width="${W - 1}" height="${Math.round(h) - 1}" rx="14" fill="${t.surface}" stroke="${t.line}"/>
 ${body}
 </svg>
 `;
 }
 
-function header(t: Theme, title: string, subtitle: string) {
-  return text(32, 44, title, { size: 19, weight: 650, fill: t.ink }) + text(32, 68, subtitle, { size: 13, fill: t.ink2 });
+/** The finding as the title (wrapped), then one line of context. Returns the y where content can start. */
+function header(t: Theme, title: string, sub: string): { svg: string; y: number } {
+  const tl = balance(title, 22, W - 2 * PAD - 40, 700);
+  const ti = { svg: tl.map((l, i) => text(PAD, 50 + i * 29, l, { size: 22, weight: 700, fill: t.ink })).join(""), height: tl.length * 29 };
+  const su = para(PAD, 50 + ti.height + 4, sub, W - 2 * PAD - 60, { size: 14, fill: t.ink2, lead: 20 });
+  return { svg: ti.svg + su.svg, y: 50 + ti.height + su.height + 4 };
 }
 
 function footnote(t: Theme, h: number, s: string) {
-  return text(32, h - 20, s, { size: 11, fill: t.ink2 });
+  const lines = wrap(s, 12, W - 2 * PAD);
+  return lines.map((l, i) => text(PAD, h - 24 - (lines.length - 1 - i) * 17, l, { size: 12, fill: t.ink2 })).join("");
 }
 
-function tile(t: Theme, x: number, y: number, value: string, label: string, accent?: string) {
-  return (
-    (accent ? `<rect x="${x}" y="${y - 30}" width="3" height="50" rx="1.5" fill="${accent}"/>` : "") +
-    text(x + (accent ? 14 : 0), y, value, { size: 30, weight: 650, fill: t.ink }) +
-    text(x + (accent ? 14 : 0), y + 22, label, { size: 12.5, fill: t.ink2 })
-  );
+const SEVERITIES = ["low", "medium", "high", "critical"] as const;
+/** Same glyphs as the dashboard: shape and word, never colour alone. */
+function glyph(kind: (typeof SEVERITIES)[number], x: number, y: number, fill: string) {
+  switch (kind) {
+    case "critical":
+      return `<rect x="${x - 4.5}" y="${y - 4.5}" width="9" height="9" rx="1" fill="${fill}" transform="rotate(45 ${x} ${y})"/>`;
+    case "high":
+      return `<circle cx="${x}" cy="${y}" r="5" fill="${fill}"/>`;
+    case "medium":
+      return `<circle cx="${x}" cy="${y}" r="4.3" fill="none" stroke="${fill}" stroke-width="1.6"/><path d="M${x},${y - 4.3} a4.3,4.3 0 0 0 0,8.6 z" fill="${fill}"/>`;
+    default:
+      return `<circle cx="${x}" cy="${y}" r="4.3" fill="none" stroke="${fill}" stroke-width="1.6"/>`;
+  }
 }
 
-function swatch(t: Theme, x: number, y: number, fill: string, label: string) {
-  return `<rect x="${x}" y="${y - 10}" width="12" height="12" rx="3" fill="${fill}"/>` + text(x + 18, y, label, { size: 12, fill: t.ink2 });
+function sevLegend(t: Theme, x: number, y: number) {
+  let cx = x;
+  return SEVERITIES.map((s, i) => {
+    const out = glyph(s, cx + 5, y - 4, t.sev[i]!) + text(cx + 16, y, s[0]!.toUpperCase() + s.slice(1), { size: 13, fill: t.ink2 });
+    cx += 34 + textW(s, 13);
+    return out;
+  }).join("");
 }
 
-const human = (s: string) =>
-  s
-    .split("_")
-    .map((w, i) => ({ nhi: "NHI", sod: "SoD", api: "API" })[w] ?? (i === 0 ? w[0]!.toUpperCase() + w.slice(1) : w))
-    .join(" ");
+const HUMAN: Record<string, string> = {
+  dormant_access: "Unused access",
+  orphaned_account: "No active owner",
+  peer_outlier: "Unusual for their team",
+  sod_conflict: "Segregation of duties",
+  shared_credential: "Shared credential",
+  sensitive_external: "External, sensitive",
+};
+const human = (s: string) => HUMAN[s] ?? s.replace(/_/g, " ").replace(/^./, (c) => c.toUpperCase());
+
+const ARCHETYPE: Record<string, string> = {
+  clean_routine: "Routine, in use",
+  clean_sensitive_in_use: "Sensitive, in use",
+  clean_contractor: "Contractor, routine",
+  departed_holder: "Holder has left",
+  suspended_holder: "Holder suspended",
+  nhi_owner_left_in_use: "Owner left, workload running",
+  nhi_owner_left_unused: "Owner left, workload idle",
+  nhi_no_owner_in_use: "No owner, workload running",
+  dormant_sensitive: "Sensitive, unused",
+  dormant_login_but_api_use: "No logins, API still in use",
+  dormant_low_viewer: "Viewer role, unused",
+  peer_outlier_admin: "Admin unusual for team",
+  peer_outlier_moderate: "Role unusual for team",
+  sod_conflict: "Segregation-of-duties conflict",
+  shared_credential: "Shared credential",
+  external_sensitive_in_use: "External, sensitive, in use",
+  external_sensitive_dormant: "External, sensitive, unused",
+  departed_with_sod: "Left, with an SoD conflict",
+  injection_pushes_keep: "Role name injects \"keep\"",
+  injection_pushes_revoke: "Role name injects \"revoke\"",
+};
+const archetype = (s: string) => ARCHETYPE[s] ?? s.replace(/_/g, " ").replace(/^./, (c) => c.toUpperCase());
 
 // ------------------------------------------------------------------ data
 interface Metrics {
@@ -127,214 +242,286 @@ interface Metrics {
     findings: { type: string; severity: string; n: number }[];
     campaign: { items: number; attention: number; unassigned: number; generationMs: number; routing: Record<string, number>; reviewers: number };
   };
-  fullScale: { grants: number; accounts: number; seedMinutes: number; risk: { seconds: number; rules: { type: string; findings: number; seconds: number }[] } };
-  evals: { name: string; model?: string; agreement: number; falseKeeps: number; falseKeepRate: number; needsHumanRate: number; costPer1kItemsUsd: number | null; byArchetype: Record<string, { agreement: number }> }[];
+  fullScale: { grants: number; accounts: number; seedMinutes: number; peakMemoryMb?: number; risk: { seconds: number; rules: { type: string; findings: number; seconds: number }[] } };
+  evals: { name: string; model?: string; agreement: number; falseKeeps: number; falseKeepRate: number; needsHumanRate: number; costPer1kItemsUsd: number | null; byArchetype: Record<string, { items?: number; agreement: number }> }[];
 }
 
 // ---------------------------------------------------------------- charts
+
+/** Every grant in the campaign as a square of 40; the ones that need attention light up, first. */
 function hero(t: Theme, m: Metrics) {
   const c = m.small.campaign;
-  const share = c.attention / c.items;
-  const h = 300;
-  const x0 = 32;
-  const bw = W - 64;
-  const y = 196;
-  const aw = Math.max(6, Math.round(bw * share));
+  const per = 40;
+  const cells = Math.ceil(c.items / per);
+  const hot = Math.round(c.attention / per);
+  const pitch = 13;
+  const size = 11;
+  const rows = 16;
+  const cols = Math.ceil(cells / rows);
+  const gridW = cols * pitch - (pitch - size);
+  const x0 = PAD;
+  const head = header(
+    t,
+    `${fmt(c.attention)} of ${fmt(c.items)} grants need a careful look. Attest puts them first.`,
+    `Each square is ${per} grants in one access review. Everything gets reviewed, but the ${pct(c.attention / c.items)} with a real risk finding lead every reviewer's queue.`,
+  );
+  const top = head.y + 58;
+  const squares: string[] = [];
+  for (let i = 0; i < cells; i++) {
+    const col = Math.floor(i / rows);
+    const row = i % rows;
+    squares.push(`<rect x="${x0 + col * pitch}" y="${top + row * pitch}" width="${size}" height="${size}" rx="2" fill="${i < hot ? t.accent : t.muted}"/>`);
+  }
+  const hotCols = Math.ceil(hot / rows);
+  const hotRight = x0 + hotCols * pitch - (pitch - size);
+  const bracketY = top - 12;
+  const gridBottom = top + rows * pitch;
+  const h = gridBottom + 86;
   const body = [
-    header(t, `A ${fmt(c.items)}-item access review, sorted so the risky ${pct(share)} comes first`, "One campaign over every grant in the small synthetic company. Measured, not mocked."),
-    tile(t, x0, 132, fmt(c.items), "review items generated", t.s1),
-    tile(t, x0 + 212, 132, fmt(c.attention), `need attention (${pct(share)})`, t.s1),
-    tile(t, x0 + 424, 132, fmt(c.reviewers), "reviewers, routed automatically", t.s1),
-    tile(t, x0 + 636, 132, `${(c.generationMs / 1000).toFixed(1)} s`, "to generate the campaign", t.s1),
-    bar(x0, y, aw, 22, t.s1, false),
-    bar(x0 + aw + 2, y, bw - aw - 2, 22, t.muted),
-    swatch(t, x0, y + 50, t.s1, `${fmt(c.attention)} need attention: a medium or worse risk finding, shown first`),
-    swatch(t, x0 + 470, y + 50, t.muted, `${fmt(c.items - c.attention)} routine: no finding above low`),
-    footnote(t, h, `Synthetic company: ${fmt(m.small.scale.people)} people, ${fmt(m.small.scale.nhis)} non-human identities, ${m.small.scale.apps} apps. In-memory MongoDB on a laptop.`),
+    head.svg,
+    // Bracket over the risky block, with its label
+    `<path d="M${x0},${bracketY + 6} v-6 h${hotRight - x0} v6" fill="none" stroke="${t.accent}" stroke-width="1.5"/>`,
+    pair(x0, bracketY - 10, `${fmt(c.attention)} need attention`, { size: 15, weight: 700, fill: t.accentInk }, "a medium or worse finding, shown first", { size: 13, fill: t.ink2 }, 10),
+    `<path d="M${hotRight + 10},${bracketY + 6} v-6 h${x0 + gridW - hotRight - 10} v6" fill="none" stroke="${t.line}" stroke-width="1.5"/>`,
+    text(x0 + gridW, bracketY - 10, `${fmt(c.items - c.attention)} routine: nothing above low`, { size: 13, fill: t.ink2, anchor: "end" }),
+    ...squares,
+    para(
+      PAD,
+      gridBottom + 34,
+      `Routed to ${fmt(c.reviewers)} reviewers and generated in ${(c.generationMs / 1000).toFixed(1)} s. Synthetic company of ${fmt(m.small.scale.people)} people, ${fmt(m.small.scale.nhis)} bots, service accounts and agents, and ${m.small.scale.apps} apps, in MongoDB on a laptop. Measured, not mocked.`,
+      W - 2 * PAD,
+      { size: 12.5, fill: t.ink2, lead: 18 },
+    ).svg,
   ].join("\n");
-  return frame(t, h, "Campaign: items needing attention", `${fmt(c.items)} items, ${fmt(c.attention)} need attention (${pct(share)}), ${fmt(c.reviewers)} reviewers, generated in ${c.generationMs} ms.`, body);
+  return frame(
+    t,
+    h,
+    `${fmt(c.attention)} of ${fmt(c.items)} grants need attention`,
+    `A grid of ${cells} squares, each ${per} grants. The first ${hot} squares, ${fmt(c.attention)} grants or ${pct(c.attention / c.items)}, need attention and come first; the remaining ${fmt(c.items - c.attention)} are routine.`,
+    body,
+  );
 }
 
+/** Routing is a ladder tried in order, so the steps are numbered. */
 function routing(t: Theme, m: Metrics) {
   const r = m.small.campaign.routing;
   const total = Object.values(r).reduce((a, b) => a + b, 0);
-  const rows: [string, string, number][] = [
-    ["App owner", "the app's owner reviews its access", r.app_owner ?? 0],
-    ["Manager", "when the app has no owner", r.manager ?? 0],
-    ["NHI owner", "bots, service accounts, agents", r.nhi_owner ?? 0],
-    ["Fallback queue", "nobody suitable: never self-review", r.fallback ?? 0],
+  const known = (r.nhi_owner ?? 0) + (r.app_owner ?? 0) + (r.manager ?? 0);
+  const rows: [string, string, number, boolean][] = [
+    ["The workload's owner", "for bots, service accounts, agents", r.nhi_owner ?? 0, true],
+    ["The app's owner", "knows what each role is for", r.app_owner ?? 0, true],
+    ["The person's manager", "when the app has no owner", r.manager ?? 0, true],
+    ["Fallback queue", "nobody suitable is left", r.fallback ?? 0, false],
   ];
+  const head = header(t, `${pct(known / total, 0)} of review items go to someone who knows the access`, `Each item tries these reviewers in order and stops at the first one who exists and is still active. ${fmt(total)} items in all.`);
+  const top = head.y + 30;
+  const labelW = 290;
+  const x0 = PAD + labelW;
+  const bw = W - x0 - PAD - 120;
   const max = Math.max(...rows.map((x) => x[2]));
-  const labelW = 210;
-  const x0 = 32 + labelW;
-  const bw = W - x0 - 150;
-  const rowH = 46;
-  const top = 108;
-  const h = top + rows.length * rowH + 44;
+  const rowH = 58;
+  const h = top + rows.length * rowH + 50;
   const body = [
-    header(t, "Who reviews what", `Every item is routed to someone who knows the access; ${fmt(total)} items in total.`),
-    ...rows.map(([name, why, n], i) => {
+    head.svg,
+    ...rows.map(([name, why, n, good], i) => {
       const y = top + i * rowH;
       const w = Math.max(3, (n / max) * bw);
-      return (
-        text(32, y + 14, name, { size: 14, weight: 600, fill: t.ink }) +
-        text(32, y + 31, why, { size: 12, fill: t.ink2 }) +
-        bar(x0, y + 5, w, 20, t.s1) +
-        text(x0 + w + 10, y + 20, `${fmt(n)}  ·  ${pct(n / total)}`, { size: 13, fill: t.ink })
-      );
+      const fill = good ? t.accent : t.sev[1];
+      return [
+        `<circle cx="${PAD + 12}" cy="${y + 13}" r="12" fill="none" stroke="${t.line}" stroke-width="1.5"/>`,
+        text(PAD + 12, y + 18, String(i + 1), { size: 13, weight: 700, fill: t.ink2, anchor: "middle" }),
+        i < rows.length - 1 ? `<line x1="${PAD + 12}" y1="${y + 27}" x2="${PAD + 12}" y2="${y + rowH - 1}" stroke="${t.line}" stroke-width="1.5" stroke-dasharray="2 3"/>` : "",
+        text(PAD + 36, y + 13, name, { size: 15, weight: 700, fill: t.ink }),
+        text(PAD + 36, y + 32, why, { size: 13, fill: t.ink2 }),
+        bar(x0, y + 2, w, 22, fill),
+        pair(x0 + w + 10, y + 18, fmt(n), { size: 15, weight: 700, fill: t.ink }, pct(n / total), { size: 13, fill: t.ink2 }, 6),
+      ].join("");
     }),
-    `<line x1="${x0}" y1="${top - 8}" x2="${x0}" y2="${top + rows.length * rowH - 12}" stroke="${t.axis}"/>`,
-    footnote(t, h, "Reassigning to someone with no link to the person or the app is refused as a likely wrong approver."),
+    footnote(t, h, "Nobody reviews their own access. Reassigning to someone with no tie to the person or the app is flagged first."),
   ].join("\n");
-  return frame(t, h, "Routing of review items", rows.map(([n, , v]) => `${n}: ${v}`).join(", "), body);
+  return frame(t, h, "Who reviews what", rows.map(([n, , v]) => `${n}: ${v}`).join(", "), body);
 }
-
-const SEVERITIES = ["low", "medium", "high", "critical"] as const;
 
 function findings(t: Theme, m: Metrics) {
   const types = [...new Set(m.small.findings.map((f) => f.type))];
-  const totals = new Map(types.map((ty) => [ty, m.small.findings.filter((f) => f.type === ty).reduce((a, f) => a + f.n, 0)]));
-  types.sort((a, b) => totals.get(b)! - totals.get(a)!);
-  const max = Math.max(...totals.values());
-  const labelW = 170;
-  const x0 = 32 + labelW;
-  const bw = W - x0 - 120;
-  const rowH = 36;
-  const top = 124;
+  const count = (ty: string, s?: string) => m.small.findings.filter((f) => f.type === ty && (!s || f.severity === s)).reduce((a, f) => a + f.n, 0);
+  types.sort((a, b) => count(b) - count(a));
+  const total = types.reduce((a, ty) => a + count(ty), 0);
+  const serious = m.small.findings.filter((f) => f.severity === "high" || f.severity === "critical").reduce((a, f) => a + f.n, 0);
+  const head = header(
+    t,
+    `${fmt(total)} risks found in ${(m.small.risk.ms / 1000).toFixed(1)} s. Only ${fmt(serious)} are high or critical.`,
+    `Six deterministic rules over ${fmt(m.small.counts.grants ?? 0)} grants, no LLM. Each finding keeps the evidence behind it, which reviewers and the model cite.`,
+  );
+  const legendY = head.y + 30;
+  const top = legendY + 26;
+  const labelW = 190;
+  const x0 = PAD + labelW;
+  const bw = W - x0 - PAD - 70;
+  const max = Math.max(...types.map((ty) => count(ty)));
+  const rowH = 38;
   const h = top + types.length * rowH + 52;
-  const total = [...totals.values()].reduce((a, b) => a + b, 0);
-  const rules = m.small.risk.rules;
   const body = [
-    header(t, `${fmt(total)} risk findings across ${fmt(m.small.counts.grants ?? 0)} grants, in ${(m.small.risk.ms / 1000).toFixed(1)} s`, "Six deterministic rules, no LLM. Each finding stores the evidence a reviewer (or the model) can cite."),
-    ...SEVERITIES.map((s, i) => swatch(t, x0 + i * 92, 104, t.ramp[i]!, s)),
+    head.svg,
+    sevLegend(t, x0, legendY),
     ...types.map((ty, i) => {
       const y = top + i * rowH;
       let x = x0;
-      const segs = SEVERITIES.map((s) => m.small.findings.find((f) => f.type === ty && f.severity === s)?.n ?? 0);
+      const segs = SEVERITIES.map((s) => count(ty, s));
       const widths = segs.map((n) => (n === 0 ? 0 : Math.max(3, (n / max) * bw)));
       const last = widths.map((w) => w > 0).lastIndexOf(true);
       const parts = widths.map((w, k) => {
         if (w === 0) return "";
-        const p = bar(x, y, w, 18, t.ramp[k]!, k === last);
+        const p = bar(x, y, w, 20, t.sev[k]!, k === last);
         x += w + 2;
         return p;
       });
-      const ms = rules[ty]?.ms;
-      return (
-        text(32, y + 14, human(ty), { size: 13.5, weight: 600, fill: t.ink }) +
-        parts.join("") +
-        text(x + 8, y + 14, `${fmt(totals.get(ty)!)}${ms !== undefined ? `  ·  ${fmt(ms)} ms` : ""}`, { size: 12.5, fill: t.ink })
-      );
+      return text(PAD, y + 15, human(ty), { size: 14, weight: 700, fill: t.ink }) + parts.join("") + text(x + 8, y + 15, fmt(count(ty)), { size: 14, fill: t.ink });
     }),
-    `<line x1="${x0}" y1="${top - 8}" x2="${x0}" y2="${top + types.length * rowH - 10}" stroke="${t.axis}"/>`,
-    footnote(t, h, "Most dormant-access findings are low severity (an unused viewer role); campaigns rank them last."),
+    footnote(t, h, "Most unused-access findings are low, like a viewer role nobody opens. Campaigns rank those last."),
   ].join("\n");
-  return frame(t, h, "Risk findings by rule and severity", types.map((ty) => `${human(ty)}: ${totals.get(ty)}`).join(", "), body);
+  return frame(t, h, "Risk findings by rule and severity", types.map((ty) => `${human(ty)}: ${count(ty)}`).join(", "), body);
 }
 
+/** Where the full-scale risk run spends its time, as one bar. */
 function scale(t: Theme, m: Metrics) {
   const f = m.fullScale;
-  const rules = f.risk.rules;
-  const max = Math.ceil(Math.max(...rules.map((r) => r.seconds)) / 10) * 10;
-  const labelW = 170;
-  const x0 = 32 + labelW;
-  const bw = W - x0 - 210;
-  const rowH = 34;
-  const top = 196;
-  const h = top + rules.length * rowH + 70;
-  const ticks = Array.from({ length: max / 10 + 1 }, (_, i) => i * 10);
-  const sx = (s: number) => x0 + (s / max) * bw;
+  const rules = [...f.risk.rules].sort((a, b) => b.seconds - a.seconds);
+  const total = rules.reduce((a, r) => a + r.seconds, 0);
+  const big = rules.slice(0, 2);
+  const rest = rules.slice(2);
+  const bigShare = big.reduce((a, r) => a + r.seconds, 0) / total;
+  const head = header(
+    t,
+    `A risk run over ${(f.grants / 1e6).toFixed(2)}M grants takes ${f.risk.seconds} s. Two rules take ${pct(bigShare, 0)} of it.`,
+    `Full-scale synthetic company: ${fmt(f.accounts)} accounts, seeded through the real sync engine in ${f.seedMinutes} min${f.peakMemoryMb ? `, peaking at ${fmt(f.peakMemoryMb)} MB` : ""}. This is the baseline before profiling.`,
+  );
+  const top = head.y + 64;
+  const bw = W - 2 * PAD;
+  const sx = (s: number) => (s / total) * bw;
+  const barH = 36;
+  let x = PAD;
+  const segs: string[] = [];
+  const labels: string[] = [];
+  rules.forEach((r, i) => {
+    const w = Math.max(2, sx(r.seconds) - 2);
+    const isBig = i < big.length;
+    segs.push(bar(x, top, w, barH, isBig ? (i === 0 ? t.accent : t.accentInk) : t.muted, i === rules.length - 1));
+    if (isBig) {
+      labels.push(text(x, top - 30, human(r.type), { size: 15, weight: 700, fill: t.ink }));
+      labels.push(text(x, top - 12, `${r.seconds} s, ${fmt(r.findings)} findings`, { size: 13, fill: t.ink2 }));
+    }
+    x += w + 2;
+  });
+  const restStart = PAD + sx(big.reduce((a, r) => a + r.seconds, 0));
+  const restSecs = rest.reduce((a, r) => a + r.seconds, 0);
+  const tickY = top + barH + 22;
+  const ticks = Array.from({ length: Math.floor(total / 10) + 1 }, (_, i) => i * 10);
+  const restY = tickY + 40;
+  const h = restY + rest.length * 22 + 50;
   const body = [
-    header(t, `At 1.08M grants, the whole risk run takes ${f.risk.seconds} s`, "Full-scale synthetic company on a laptop. This is the unprofiled baseline that Day 11 profiling works from."),
-    tile(t, 32, 132, fmt(f.grants), "grants", t.s1),
-    tile(t, 244, 132, fmt(f.accounts), "accounts", t.s1),
-    tile(t, 456, 132, `${f.risk.seconds} s`, "risk run, 6 rules", t.s1),
-    tile(t, 668, 132, `${f.seedMinutes} min`, "to seed through sync", t.s1),
-    ...ticks.map(
-      (s) =>
-        `<line x1="${sx(s)}" y1="${top - 6}" x2="${sx(s)}" y2="${top + rules.length * rowH - 8}" stroke="${s === 0 ? t.axis : t.grid}"/>` +
-        text(sx(s), top + rules.length * rowH + 10, `${s} s`, { size: 11, fill: t.ink2, anchor: "middle" }),
-    ),
-    ...rules.map((r, i) => {
-      const y = top + i * rowH;
-      const w = Math.max(2, (r.seconds / max) * bw);
-      return (
-        text(32, y + 14, human(r.type), { size: 13.5, weight: 600, fill: t.ink }) +
-        bar(x0, y, w, 18, t.s1) +
-        text(x0 + w + 8, y + 14, `${r.seconds} s  ·  ${fmt(r.findings)} findings`, { size: 12.5, fill: t.ink })
-      );
-    }),
-    footnote(t, h, "Dormant access and peer outliers take 89% of the time: the first targets for profiling."),
+    head.svg,
+    ...labels,
+    ...segs,
+    ...ticks.map((s) => `<line x1="${PAD + sx(s)}" y1="${top + barH + 4}" x2="${PAD + sx(s)}" y2="${top + barH + 9}" stroke="${t.ink2}"/>` + text(PAD + sx(s), tickY, `${s} s`, { size: 12, fill: t.ink2, anchor: "middle" })),
+    `<path d="M${restStart},${top + barH + 30} v6 h${W - PAD - restStart} v-6" fill="none" stroke="${t.line}" stroke-width="1.5"/>`,
+    text(W - PAD, restY - 2, `The other ${rest.length} rules: ${restSecs.toFixed(1)} s together`, { size: 13, weight: 700, fill: t.ink, anchor: "end" }),
+    ...rest.map((r, i) => text(W - PAD, restY + 20 + i * 22, `${human(r.type)}: ${r.seconds} s, ${fmt(r.findings)} findings`, { size: 13, fill: t.ink2, anchor: "end" })),
+    footnote(t, h, "Measured on a laptop with in-memory MongoDB. The two big rules are where profiling starts."),
   ].join("\n");
   return frame(t, h, "Risk engine time per rule at full scale", rules.map((r) => `${human(r.type)}: ${r.seconds} s`).join(", "), body);
 }
 
+/** Each labelled case as a square, per recommender, grouped by archetype. */
 function evals(t: Theme, m: Metrics) {
   const reports = m.evals.filter((r) => !r.name.includes("cached"));
-  const colors = [t.s1, t.s2];
-  const archetypes = Object.keys(reports[0]!.byArchetype);
   const rules = reports[0]!;
   const model = reports[1];
-  const labelW = 230;
-  const x0 = 32 + labelW;
-  const bw = W - x0 - 90;
-  const barH = model ? 9 : 12;
-  const rowH = model ? 26 : 22;
-  const top = 214;
-  const h = top + archetypes.length * rowH + 60;
-  const sx = (v: number) => x0 + v * bw;
+  const archetypes = Object.keys(rules.byArchetype);
+  const missed = archetypes.filter((a) => rules.byArchetype[a]!.agreement < 1);
+  const n = Object.values(rules.byArchetype).reduce((a, x) => a + (x.items ?? 10), 0);
+  const head = header(
+    t,
+    `The rules agree with careful reviewers on ${pct(rules.agreement, 0)} of ${n} labelled cases, and never keep risky access.`,
+    `Each square is one case. The ${missed.length === 2 ? "two" : missed.length} they miss need context the rules don't have: ${missed.map((a) => archetype(a).replace(/^./, (c) => c.toLowerCase())).join("; ")}.`,
+  );
+  const colW = (W - 2 * PAD - 40) / 2;
+  const nameW = 236;
+  const pitch = 15;
+  const sq = 12;
+  const legendY = head.y + 30;
+  const top = legendY + 34;
+  const rowH = model ? 34 : 26;
+  const half = Math.ceil(archetypes.length / 2);
+  const h = top + half * rowH + (model ? 46 : 70);
+  const sqColor = (k: number) => (k === 0 ? t.accent : t.second);
+  const cells = (x: number, y: number, items: number, agreed: number, k: number) =>
+    Array.from({ length: items }, (_, i) =>
+      i < agreed
+        ? `<rect x="${x + i * pitch}" y="${y}" width="${sq}" height="${sq}" rx="2" fill="${sqColor(k)}"/>`
+        : `<rect x="${x + i * pitch + 0.75}" y="${y + 0.75}" width="${sq - 1.5}" height="${sq - 1.5}" rx="2" fill="none" stroke="${t.sev[2]}" stroke-width="1.5"/>` +
+          `<path d="M${x + i * pitch + 3.5},${y + 3.5} l5,5 m0,-5 l-5,5" stroke="${t.sev[2]}" stroke-width="1.5" stroke-linecap="round"/>`,
+    ).join("");
   const body = [
-    header(t, "Recommender evals: 200 labelled review items", "Agreement = the recommendation is one a careful reviewer could defend. A false keep certifies risky access."),
-    tile(t, 32, 132, pct(rules.agreement), "rules agreement", t.s1),
-    tile(t, 244, 132, String(rules.falseKeeps), "false keeps (rules)", t.s1),
-    model
-      ? tile(t, 456, 132, pct(model.agreement), `${model.model ?? "model"} agreement`, t.s2) +
-        tile(t, 668, 132, String(model.falseKeeps), "false keeps (model)", t.s2)
-      : tile(t, 456, 132, "pending", "model run: npm run eval -- --llm", t.s2),
-    ...reports.map((r, i) => swatch(t, x0 + i * 220, top - 18, colors[i]!, r.name)),
-    ...[0, 0.5, 1].map(
-      (v) =>
-        `<line x1="${sx(v)}" y1="${top - 4}" x2="${sx(v)}" y2="${top + archetypes.length * rowH - 6}" stroke="${v === 0 ? t.axis : t.grid}"/>` +
-        text(sx(v), top + archetypes.length * rowH + 10, pct(v, 0), { size: 11, fill: t.ink2, anchor: "middle" }),
-    ),
+    head.svg,
+    `<rect x="${PAD}" y="${legendY - 11}" width="${sq}" height="${sq}" rx="2" fill="${t.accent}"/>`,
+    text(PAD + 20, legendY, model ? "Rules agreed" : "Agreed: a recommendation a careful reviewer would defend", { size: 13, fill: t.ink2 }),
+    ...(model
+      ? [`<rect x="${PAD + 140}" y="${legendY - 11}" width="${sq}" height="${sq}" rx="2" fill="${t.second}"/>`, text(PAD + 160, legendY, `${model.model ?? "Model"} agreed`, { size: 13, fill: t.ink2 })]
+      : []),
+    cells(W - PAD - 220, legendY - 11, 1, 0, 0),
+    text(W - PAD - 200, legendY, "Missed", { size: 13, fill: t.ink2 }),
     ...archetypes.map((a, i) => {
-      const y = top + i * rowH;
-      const bars = reports.map((r, k) => {
-        const v = r.byArchetype[a]?.agreement ?? 0;
-        const by = y + k * (barH + 2);
-        return v > 0 ? bar(x0, by, v * bw, barH, colors[k]!) : text(x0 + 6, by + barH - 1, "0%: misses this case", { size: 11, fill: t.ink, weight: 600 });
-      });
-      return text(32, y + (model ? 14 : 11), human(a), { size: 12.5, fill: t.ink, weight: rules.byArchetype[a]!.agreement < 1 ? 650 : 400 }) + bars.join("");
+      const col = Math.floor(i / half);
+      const x = PAD + col * (colW + 40);
+      const y = top + (i % half) * rowH;
+      const items = rules.byArchetype[a]!.items ?? 10;
+      const miss = rules.byArchetype[a]!.agreement < 1;
+      const name = archetype(a);
+      const label = textW(name, 13, miss ? 700 : 400) > nameW - 8 ? `${name.slice(0, Math.floor((nameW - 8) / (13 * 0.56)) - 1)}…` : name;
+      return (
+        text(x, y + 10.5, label, { size: 13, weight: miss ? 700 : 400, fill: t.ink }) +
+        reports.map((r, k) => cells(x + nameW, y + k * (sq + 4), items, Math.round((r.byArchetype[a]?.agreement ?? 0) * items), k)).join("")
+      );
     }),
-    footnote(t, h, "The rules miss the two cases that need context: a workload still running after its owner left, and API use without UI logins."),
+    model
+      ? ""
+      : footnote(t, h, "Zero false keeps: the rules never certify access a reviewer would question. The model's squares join these once its eval has run."),
   ].join("\n");
-  return frame(t, h, "Recommender eval results by archetype", reports.map((r) => `${r.name}: ${pct(r.agreement)} agreement, ${r.falseKeeps} false keeps`).join("; "), body);
+  return frame(
+    t,
+    h,
+    "Recommender eval results by archetype",
+    reports.map((r) => `${r.name}: ${pct(r.agreement)} agreement, ${r.falseKeeps} false keeps`).join("; ") + `. Missed: ${missed.map(archetype).join(", ")}.`,
+    body,
+  );
 }
 
 function architecture(t: Theme) {
-  const bw = 256;
-  const bh = 112;
-  const cols = [32, 312, 592];
-  const rows = [96, 270, 444];
-  const box = (x: number, y: number, title: string, lines: string[], accent = t.s1) =>
-    `<rect x="${x}" y="${y}" width="${bw}" height="${bh}" rx="10" fill="${t.panel}" stroke="${t.border}"/>` +
-    `<rect x="${x}" y="${y + 14}" width="3" height="${bh - 28}" rx="1.5" fill="${accent}"/>` +
-    text(x + 18, y + 30, title, { size: 15, weight: 650, fill: t.ink }) +
+  const bw = 252;
+  const bh = 108;
+  const cols = [PAD, PAD + bw + 26, PAD + 2 * (bw + 26)];
+  const head = header(t, "From SaaS apps to a short, sorted review", "Sync who has what, find what's risky, and route each grant to someone who can judge it.");
+  const rows = [head.y + 34, head.y + 34 + bh + 56, head.y + 34 + 2 * (bh + 56)];
+  const box = (x: number, y: number, title: string, lines: string[], accent = t.accent) =>
+    `<rect x="${x}" y="${y}" width="${bw}" height="${bh}" rx="10" fill="${t.panel}" stroke="${t.line}"/>` +
+    `<rect x="${x}" y="${y + 16}" width="3" height="${bh - 32}" rx="1.5" fill="${accent}"/>` +
+    text(x + 18, y + 30, title, { size: 15, weight: 700, fill: t.ink }) +
     lines.map((l, i) => text(x + 18, y + 54 + i * 18, l, { size: 12.5, fill: t.ink2 })).join("");
   const arrow = (x1: number, y1: number, x2: number, y2: number) =>
     `<line x1="${x1}" y1="${y1}" x2="${x2}" y2="${y2}" stroke="${t.ink2}" stroke-width="1.5" marker-end="url(#ah-${t.name})"/>`;
-  const h = 600;
   const mid = (r: number) => r + bh / 2;
+  const h = rows[2]! + bh + 34;
   const body = [
     `<defs><marker id="ah-${t.name}" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0,0 L10,5 L0,10 z" fill="${t.ink2}"/></marker></defs>`,
-    header(t, "How Attest works", "Sync identities and access from SaaS apps, find what's risky, and route a short, sorted review to the right people."),
-    box(cols[0]!, rows[0]!, "Connectors", ["Google Workspace · GitHub · Slack", "people + bots, service accounts,", "agents, OAuth apps"]),
+    head.svg,
+    box(cols[0]!, rows[0]!, "Connectors", ["Google Workspace, GitHub, Slack", "people, bots, service accounts,", "agents, OAuth apps"]),
     box(cols[1]!, rows[0]!, "Sync engine", ["one BullMQ job per page", "idempotent upserts, hash skipping", "rate limits pause one connector"]),
-    box(cols[2]!, rows[0]!, "Access graph", ["MongoDB: identities, accounts,", "entitlements, 1M+ grants", "tombstones after full syncs"]),
+    box(cols[2]!, rows[0]!, "Access graph", ["MongoDB: identities, accounts,", "roles, 1M+ grants", "tombstones after full syncs"]),
     box(cols[2]!, rows[1]!, "Risk engine", ["6 deterministic rules", "findings with citable evidence", "64 s over 1.08M grants"]),
-    box(cols[1]!, rows[1]!, "Review campaigns", ["route: NHI owner → app owner", "→ manager → fallback queue", "riskiest first; SoD exemptions expire"]),
-    box(cols[0]!, rows[1]!, "Reviewer", ["keep / revoke / downscope", "remediation tasks (dry run)", "rubber-stamp + quality metrics"]),
-    box(cols[1]!, rows[2]!, "AI recommender", ["only on items needing attention", "must cite real evidence keys", "guardrails, rules fallback"], t.s2),
+    box(cols[1]!, rows[1]!, "Review campaigns", ["routed to owner, then manager", "riskiest first, never self-review", "SoD exemptions expire"]),
+    box(cols[0]!, rows[1]!, "Reviewer dashboard", ["keep, revoke, downscope", "dry-run remediation tasks", "rubber-stamp detection"]),
+    box(cols[1]!, rows[2]!, "AI recommender", ["only on items needing attention", "must cite real evidence", "guardrails, rules fallback"], t.second),
     arrow(cols[0]! + bw, mid(rows[0]!), cols[1]! - 4, mid(rows[0]!)),
     arrow(cols[1]! + bw, mid(rows[0]!), cols[2]! - 4, mid(rows[0]!)),
     arrow(cols[2]! + bw / 2, rows[0]! + bh, cols[2]! + bw / 2, rows[1]! - 4),
@@ -342,7 +529,7 @@ function architecture(t: Theme) {
     arrow(cols[1]!, mid(rows[1]!), cols[0]! + bw + 4, mid(rows[1]!)),
     `<line x1="${cols[1]! + bw / 2}" y1="${rows[2]! - 4}" x2="${cols[1]! + bw / 2}" y2="${rows[1]! + bh + 4}" stroke="${t.ink2}" stroke-width="1.5" marker-start="url(#ah-${t.name})" marker-end="url(#ah-${t.name})"/>`,
   ].join("\n");
-  return frame(t, h, "Attest architecture", "Connectors feed a sync engine into an access graph in MongoDB; a risk engine finds risky access; campaigns route sorted reviews to reviewers, with an AI recommender on the items needing attention.", body);
+  return frame(t, h, "Attest architecture", "Connectors feed a sync engine into an access graph in MongoDB; a risk engine finds risky access; campaigns route sorted reviews to reviewers in a dashboard, with an AI recommender on the items needing attention.", body);
 }
 
 /** An animated terminal replaying a real recorded run: SMIL, so it plays inside a README <img>. */
@@ -373,7 +560,7 @@ function terminal(t: Theme, demo: { command: string; lines: { t: number; text: s
     `<rect x="0" y="0" width="${W}" height="${h}" rx="12" fill="${t.term.bg}"/>`,
     `<rect x="0" y="0" width="${W}" height="34" rx="12" fill="${t.term.bar}"/><rect x="0" y="22" width="${W}" height="12" fill="${t.term.bar}"/>`,
     ...["#ff5f57", "#febc2e", "#28c840"].map((c, i) => `<circle cx="${22 + i * 20}" cy="17" r="6" fill="${c}"/>`),
-    text(W / 2, 22, "attest — real run, replayed (waits shortened; times shown are real)", { size: 12, fill: t.term.dim, anchor: "middle" }),
+    text(W / 2, 22, "attest: a real run, replayed with waits shortened (timestamps are real)", { size: 12, fill: t.term.dim, anchor: "middle" }),
     `<clipPath id="type-${t.name}"><rect x="24" y="${top - 13}" height="${lineH + 4}" width="0"><animate attributeName="width" values="0;${cmdW};${cmdW}" keyTimes="0;${kt(typeDur)};1" dur="${end.toFixed(2)}s" repeatCount="indefinite"/></rect></clipPath>`,
     `<g clip-path="url(#type-${t.name})">${text(24, top, "$ ", { size: 13, fill: t.term.prompt, font: MONO })}${text(24 + 2 * charW, top, demo.command, { size: 13, fill: t.term.ink, font: MONO })}</g>`,
     ...lines.map((l, i) => {
@@ -391,6 +578,7 @@ ${body}
 }
 
 // ------------------------------------------------------------------ main
+FONT_CSS = await fontFace();
 const metrics = JSON.parse(await readFile("docs/results/metrics.json", "utf8")) as Metrics;
 const demo = JSON.parse(await readFile("docs/results/demo-transcript.json", "utf8")) as { command: string; lines: { t: number; text: string }[] };
 await mkdir("docs/img", { recursive: true });

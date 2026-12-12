@@ -14,6 +14,8 @@ export interface AppOptions {
   /** With a database, the review API is mounted too. */
   db?: Db;
   now?: () => Date;
+  /** Serve the built dashboard from this folder (the demo does; production would use a CDN). */
+  webRoot?: string;
 }
 
 /**
@@ -43,7 +45,15 @@ export function buildApp(opts: AppOptions = {}): FastifyInstance {
     return reply.code(ready ? 200 : 503).send({ status: ready ? "ready" : "not_ready", checks: results });
   });
 
-  if (opts.db) void app.register(reviewRoutes, { db: opts.db, ...(opts.now ? { now: opts.now } : {}) });
+  if (opts.db) void app.register(reviewRoutes, { prefix: "/api", db: opts.db, ...(opts.now ? { now: opts.now } : {}) });
+  if (opts.webRoot) {
+    const root = opts.webRoot;
+    void app.register(async (web) => {
+      await web.register((await import("@fastify/static")).default, { root, wildcard: false });
+      // Client-side routes fall back to the app shell.
+      web.setNotFoundHandler((req, reply) => (req.url.startsWith("/api/") ? reply.code(404).send({ error: "not_found" }) : reply.sendFile("index.html")));
+    });
+  }
 
   return app;
 }

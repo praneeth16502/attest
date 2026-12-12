@@ -2,23 +2,22 @@
 
 **Access reviews people can trust.** Attest syncs identities and entitlements from SaaS apps (people, service accounts and AI agents), finds risky access, and gives reviewers a keep / revoke / downscope recommendation with cited evidence. Reviewers then spend their time on the few percent of access that is risky, not on rubber-stamping the rest.
 
-<picture>
-  <source media="(prefers-color-scheme: dark)" srcset="docs/img/hero-dark.svg">
-  <img alt="A 39,393-item access review where 1,741 items (4.4%) need attention, routed to 946 reviewers, generated in 2.8 seconds" src="docs/img/hero-light.svg" width="880">
-</picture>
+<img alt="Walkthrough of the reviewer dashboard: a queue sorted riskiest first; hovering a citation lights up the evidence row it rests on; R revokes and creates a remediation task; keeping a segregation-of-duties conflict asks for a reason and an end date; reassigning to an unrelated person is flagged; campaign health; remediation tasks" src="docs/img/walkthrough.gif" width="880">
 
-> 🚧 Work in progress. Done so far: data model, sync engine, GitHub / Google Workspace / Slack connectors, synthetic 1M-grant company, risk engine, review campaigns, AI recommender with evals.
+<sub>Recorded from a real run of `npm run demo` by [scripts/capture.ts](scripts/capture.ts). Synthetic company; every name is made up.</sub>
+
+> 🚧 Work in progress. Done so far: data model, sync engine, GitHub / Google Workspace / Slack connectors, synthetic 1M-grant company, risk engine, review campaigns, AI recommender with evals, reviewer dashboard.
 
 ## Try it in one command
 
-No Docker or database needed: this seeds a synthetic company into a throwaway in-memory MongoDB, runs the risk engine and generates a review campaign over all 39k grants.
+No Docker or database needed. This seeds a synthetic company of 4,000 people into a throwaway in-memory MongoDB, runs the risk engine, generates a review campaign over all 39k grants and opens the dashboard at http://localhost:3000.
 
 ```bash
 npm install
-npm run seed -- --scale small --memory --risk --campaign
+npm run demo
 ```
 
-A real run of that command, replayed (long waits shortened; the timestamps on the right are real):
+Prefer a terminal? `npm run seed -- --scale small --memory --risk --campaign` does the same without the dashboard. A real run, replayed (long waits shortened; the timestamps on the right are real):
 
 <picture>
   <source media="(prefers-color-scheme: dark)" srcset="docs/img/demo-dark.svg">
@@ -40,21 +39,26 @@ A real run of that command, replayed (long waits shortened; the timestamps on th
 
 ## Results
 
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="docs/img/hero-dark.svg">
+  <img alt="1,741 of 39,393 grants (4.4%) need a careful look and come first; 37,652 are routine. Routed to 946 reviewers, generated in 2.8 seconds" src="docs/img/hero-light.svg" width="880">
+</picture>
+
 Every number below is measured, not typed in: `npm run report` re-measures them on a throwaway database, and `npm run charts` redraws these images from the results.
 
 <picture>
   <source media="(prefers-color-scheme: dark)" srcset="docs/img/findings-dark.svg">
-  <img alt="Risk findings by rule and severity in the small synthetic company" src="docs/img/findings-light.svg" width="880">
+  <img alt="3,427 risk findings in 2.5 seconds, 337 of them high or critical, by rule and severity" src="docs/img/findings-light.svg" width="880">
 </picture>
 
 <picture>
   <source media="(prefers-color-scheme: dark)" srcset="docs/img/scale-dark.svg">
-  <img alt="Risk engine time per rule at 1.08 million grants: 64.2 seconds in total" src="docs/img/scale-light.svg" width="880">
+  <img alt="A risk run over 1.08 million grants takes 64.2 seconds; unused access (30.8 s) and unusual-for-team (26.4 s) take 89% of it" src="docs/img/scale-light.svg" width="880">
 </picture>
 
 <picture>
   <source media="(prefers-color-scheme: dark)" srcset="docs/img/routing-dark.svg">
-  <img alt="Review items by who reviews them: app owner 77%, manager 18%, NHI owner 3.5%, fallback 1.2%" src="docs/img/routing-light.svg" width="880">
+  <img alt="99% of review items go to someone who knows the access: the workload's owner 3.5%, the app's owner 77.2%, the person's manager 18.0%, fallback queue 1.2%" src="docs/img/routing-light.svg" width="880">
 </picture>
 
 <details><summary>The same numbers as tables</summary>
@@ -126,6 +130,16 @@ Six deterministic rules: dormant access, orphaned accounts (including NHIs whose
 
 A campaign turns every grant in scope into a review item: scored from its findings, given a rule-based recommendation with cited evidence, and routed to the NHI's owner, the app owner or the person's manager. Reviewers see the riskiest items first; in the small synthetic company that's 4.4% of 39k items. Reassigning to someone with no relationship to the person or the app is refused as a likely wrong approver. Keeping an SoD conflict needs a reason and an expiry, and the finding reopens when the exemption expires. Each campaign reports its rubber-stamp rate. Details: [docs/campaigns.md](docs/campaigns.md).
 
+## Reviewer dashboard
+
+A three-pane workbench: the reviewer's queue sorted riskiest first, the item with its evidence, and a decision bar driven from the keyboard (↑/↓ to move; K keep, R revoke, D downscope). Every fact the recommendation relies on is marked in the evidence it came from; pointing at a citation lights up its row, so a reviewer can check a claim in a second instead of trusting it.
+
+Keeping a segregation-of-duties conflict takes a reason and an end date. Revokes and downscopes become dry-run remediation tasks. Campaign health shows whether the review is being done properly: rubber-stamp rate, disagreement with the recommendation, conflicts kept without an exemption.
+
+<img alt="An item with a segregation-of-duties conflict: the recommendation cites the policy and both conflicting permissions, and each cited row is marked in the evidence" src="docs/img/sod-conflict.png" width="880">
+
+React and Vite, served by the same Fastify app under `/api`. "Reviewing as" is a stand-in for sign-in, which comes with the deploy.
+
 ## AI recommender
 
 On the items that need attention, a model replaces the rule-based recommendation with one that weighs context. For example: a bot whose owner left but which still runs needs a new owner, not revocation. Guardrails keep it honest:
@@ -181,6 +195,7 @@ npm test
 | Campaigns, routing, decisions, SoD exemptions with expiry | ✅ |
 | AI recommender, guardrails, 200-item eval set | ✅ (model numbers pending) |
 | README infographics + terminal demo, rendered from measured numbers | ✅ |
-| Narrated demo video (after the dashboard) | ⏳ |
+| Reviewer dashboard: queue, cited evidence, keyboard decisions, health, remediation | ✅ |
+| Recorded walkthrough (GIF, from a real run) | ✅ |
+| Narrated demo video | ⏳ |
 | 1M-grant benchmark | ⏳ |
-| Dashboard | ⏳ |

@@ -3,7 +3,7 @@ import { ObjectId, type Db, type Filter } from "mongodb";
 import { z } from "zod";
 import { C, type App, type Campaign, type Finding, type RemediationTask, type ReviewItem } from "../db/collections.js";
 import { createCampaign } from "../review/campaigns.js";
-import { ReviewError, decide, getCampaign, openItem, reassign } from "../review/decisions.js";
+import { ReviewError, decide, getCampaign, getItem, openItem, reassign } from "../review/decisions.js";
 import { campaignMetrics } from "../review/metrics.js";
 
 const objectId = z.string().refine((s) => ObjectId.isValid(s) && s.length === 24, "must be a 24-character hex id").transform((s) => new ObjectId(s));
@@ -77,6 +77,44 @@ export async function reviewRoutes(app: FastifyInstance, opts: { db: Db; now?: (
 
   app.get("/campaigns/:id/metrics", async (req) => campaignMetrics(db, idParams.parse(req.params).id, now()));
 
+  /** Reviewers in a campaign with their workload, busiest-with-risk first: the dashboard's "acting as" list. */
+  app.get("/campaigns/:id/reviewers", async (req) => {
+    const { id } = idParams.parse(req.params);
+    const rows = await db
+      .collection(C.reviewItems)
+      .aggregate<{ _id: ObjectId | null; total: number; pending: number; attentionPending: number }>([
+        { $match: { campaignId: id } },
+        {
+          $group: {
+            _id: { $ifNull: ["$reviewerId", null] },
+            total: { $sum: 1 },
+            pending: { $sum: { $cond: [{ $eq: ["$status", "pending"] }, 1, 0] } },
+            attentionPending: { $sum: { $cond: [{ $and: [{ $eq: ["$status", "pending"] }, { $eq: ["$priority", "attention"] }] }, 1, 0] } },
+          },
+        },
+        { $sort: { attentionPending: -1, pending: -1 } },
+        { $limit: 200 },
+      ])
+      .toArray();
+    const people = await db
+      .collection(C.identities)
+      .find({ _id: { $in: rows.flatMap((r) => (r._id ? [r._id] : [])) } }, { projection: { displayName: 1, email: 1, department: 1 } })
+      .toArray();
+    const byId = new Map(people.map((p) => [p._id.toHexString(), p]));
+    return rows.map((r) => {
+      const p = r._id ? byId.get(r._id.toHexString()) : undefined;
+      return {
+        reviewerId: r._id ? r._id.toHexString() : "unassigned",
+        name: r._id ? ((p?.displayName as string | undefined) ?? "Unknown") : "Unassigned queue",
+        email: (p?.email as string | undefined) ?? null,
+        department: (p?.department as string | undefined) ?? null,
+        total: r.total,
+        pending: r.pending,
+        attentionPending: r.attentionPending,
+      };
+    });
+  });
+
   /**
    * A reviewer's queue, riskiest first, keyset-paginated. Served from one index
    * ({campaignId, reviewerId, status, riskScore, _id}) with no joins: the display
@@ -89,12 +127,18 @@ export async function reviewRoutes(app: FastifyInstance, opts: { db: Db; now?: (
       .object({
         reviewer: z.union([z.literal("unassigned"), objectId]).optional(),
         status: z.enum(["pending", "decided"]).default("pending"),
+        priority: z.enum(["attention", "routine"]).optional(),
         limit: z.coerce.number().int().min(1).max(200).default(50),
         after: z.string().optional(),
       })
       .parse(req.query);
     const reviewer = q.reviewer ?? actor(req);
-    const filter: Filter<ReviewItem> = { campaignId: id, reviewerId: reviewer === "unassigned" ? { $exists: false } : reviewer, status: q.status };
+    const filter: Filter<ReviewItem> = {
+      campaignId: id,
+      reviewerId: reviewer === "unassigned" ? { $exists: false } : reviewer,
+      status: q.status,
+      ...(q.priority ? { priority: q.priority } : {}),
+    };
     if (q.after) {
       const c = decodeCursor(q.after);
       filter.$or = [{ riskScore: { $lt: c.s } }, { riskScore: c.s, _id: { $gt: new ObjectId(c.id) } }];
@@ -115,7 +159,9 @@ export async function reviewRoutes(app: FastifyInstance, opts: { db: Db; now?: (
   /** Item detail with its findings' evidence. Opening it as the reviewer starts the decision timer. */
   app.get("/review-items/:id", async (req) => {
     const { id } = idParams.parse(req.params);
-    const item = await openItem(db, id, actor(req), now());
+    // Anyone can look; only the assigned reviewer opening it starts the decision timer.
+    const viewer = objectId.safeParse(req.headers["x-attest-user"]);
+    const item = viewer.success ? await openItem(db, id, viewer.data, now()) : await getItem(db, id);
     const findings = await db
       .collection<Finding>(C.findings)
       .find({ _id: { $in: item.findingIds } }, { projection: { type: 1, severity: 1, evidence: 1, status: 1, detectedAt: 1 } })
@@ -153,6 +199,17 @@ export async function reviewRoutes(app: FastifyInstance, opts: { db: Db; now?: (
   });
 
   // ------------------------------------------------------------- other
+
+  /** People search for the reassign picker: active humans by name or email. */
+  app.get("/identities", async (req) => {
+    const q = z.object({ q: z.string().trim().min(2).max(100) }).parse(req.query);
+    const pattern = new RegExp(q.q.replace(/[.*+?^${}()|[\]\\]/g, "\\$&"), "i");
+    return db
+      .collection(C.identities)
+      .find({ kind: "human", status: "active", $or: [{ displayName: pattern }, { email: pattern }] }, { projection: { displayName: 1, email: 1, department: 1 } })
+      .limit(10)
+      .toArray();
+  });
 
   app.get("/remediation-tasks", async (req) => {
     const q = z.object({ status: z.enum(["open", "done", "cancelled"]).default("open"), limit: z.coerce.number().int().min(1).max(500).default(100) }).parse(req.query);

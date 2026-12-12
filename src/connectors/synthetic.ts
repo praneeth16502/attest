@@ -90,7 +90,7 @@ export class SyntheticConnector implements Connector {
         {
           externalId: a.externalId,
           username: `${n.kind}-${j}`,
-          displayName: `${n.kind} ${j}`,
+          displayName: this.world.nhiName(j, n.kind),
           kind: n.kind,
           status: n.suspended ? "suspended" : "active",
           lastLoginAt: this.world.daysAgo(a.lastLoginDaysAgo),

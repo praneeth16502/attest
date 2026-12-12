@@ -27,6 +27,8 @@ jobs:
         env:
           REDIS_URL: redis://localhost:6379
       - run: npm run build
+      - name: Dashboard builds
+        run: npm run build:web
       - name: Indexes apply cleanly to a real Mongo
         run: npm run db:indexes
         env:
