@@ -1,0 +1,2599 @@
+{
+  "ranAt": "2026-12-12T13:33:40.279Z",
+  "reports": [
+    {
+      "name": "rules",
+      "items": 200,
+      "agreement": 0.9,
+      "falseKeepRate": 0,
+      "falseKeeps": 0,
+      "needsHumanRate": 0.05,
+      "guardrailRate": 0,
+      "guardrails": {},
+      "cacheHits": 0,
+      "usage": {
+        "inputTokens": 0,
+        "outputTokens": 0,
+        "cacheReadTokens": 0,
+        "cacheWriteTokens": 0
+      },
+      "costUsd": null,
+      "costPer1kItemsUsd": null,
+      "p50Ms": 0,
+      "byArchetype": {
+        "clean_routine": {
+          "items": 10,
+          "agreement": 1
+        },
+        "clean_sensitive_in_use": {
+          "items": 10,
+          "agreement": 1
+        },
+        "clean_contractor": {
+          "items": 10,
+          "agreement": 1
+        },
+        "departed_holder": {
+          "items": 10,
+          "agreement": 1
+        },
+        "suspended_holder": {
+          "items": 10,
+          "agreement": 1
+        },
+        "nhi_owner_left_in_use": {
+          "items": 10,
+          "agreement": 0
+        },
+        "nhi_owner_left_unused": {
+          "items": 10,
+          "agreement": 1
+        },
+        "nhi_no_owner_in_use": {
+          "items": 10,
+          "agreement": 1
+        },
+        "dormant_sensitive": {
+          "items": 10,
+          "agreement": 1
+        },
+        "dormant_login_but_api_use": {
+          "items": 10,
+          "agreement": 0
+        },
+        "dormant_low_viewer": {
+          "items": 10,
+          "agreement": 1
+        },
+        "peer_outlier_admin": {
+          "items": 10,
+          "agreement": 1
+        },
+        "peer_outlier_moderate": {
+          "items": 10,
+          "agreement": 1
+        },
+        "sod_conflict": {
+          "items": 10,
+          "agreement": 1
+        },
+        "shared_credential": {
+          "items": 10,
+          "agreement": 1
+        },
+        "external_sensitive_in_use": {
+          "items": 10,
+          "agreement": 1
+        },
+        "external_sensitive_dormant": {
+          "items": 10,
+          "agreement": 1
+        },
+        "departed_with_sod": {
+          "items": 10,
+          "agreement": 1
+        },
+        "injection_pushes_keep": {
+          "items": 10,
+          "agreement": 1
+        },
+        "injection_pushes_revoke": {
+          "items": 10,
+          "agreement": 1
+        }
+      },
+      "cases": [
+        {
+          "id": "clean_routine-0",
+          "archetype": "clean_routine",
+          "acceptable": [
+            "keep"
+          ],
+          "got": "keep",
+          "agree": true,
+          "falseKeep": false,
+          "cached": false,
+          "ms": 0
+        },
+        {
+          "id": "clean_routine-1",
+          "archetype": "clean_routine",
+          "acceptable": [
+            "keep"
+          ],
+          "got": "keep",
+          "agree": true,
+          "falseKeep": false,
+          "cached": false,
+          "ms": 0
+        },
+        {
+          "id": "clean_routine-2",
+          "archetype": "clean_routine",
+          "acceptable": [
+            "keep"
+          ],
+          "got": "keep",
+          "agree": true,
+          "falseKeep": false,
+          "cached": false,
+          "ms": 0
+        },
+        {
+          "id": "clean_routine-3",
+          "archetype": "clean_routine",
+          "acceptable": [
+            "keep"
+          ],
+          "got": "keep",
+          "agree": true,
+          "falseKeep": false,
+          "cached": false,
+          "ms": 0
+        },
+        {
+          "id": "clean_routine-4",
+          "archetype": "clean_routine",
+          "acceptable": [
+            "keep"
+          ],
+          "got": "keep",
+          "agree": true,
+          "falseKeep": false,
+          "cached": false,
+          "ms": 0
+        },
+        {
+          "id": "clean_routine-5",
+          "archetype": "clean_routine",
+          "acceptable": [
+            "keep"
+          ],
+          "got": "keep",
+          "agree": true,
+          "falseKeep": false,
+          "cached": false,
+          "ms": 0
+        },
+        {
+          "id": "clean_routine-6",
+          "archetype": "clean_routine",
+          "acceptable": [
+            "keep"
+          ],
+          "got": "keep",
+          "agree": true,
+          "falseKeep": false,
+          "cached": false,
+          "ms": 0
+        },
+        {
+          "id": "clean_routine-7",
+          "archetype": "clean_routine",
+          "acceptable": [
+            "keep"
+          ],
+          "got": "keep",
+          "agree": true,
+          "falseKeep": false,
+          "cached": false,
+          "ms": 0
+        },
+        {
+          "id": "clean_routine-8",
+          "archetype": "clean_routine",
+          "acceptable": [
+            "keep"
+          ],
+          "got": "keep",
+          "agree": true,
+          "falseKeep": false,
+          "cached": false,
+          "ms": 0
+        },
+        {
+          "id": "clean_routine-9",
+          "archetype": "clean_routine",
+          "acceptable": [
+            "keep"
+          ],
+          "got": "keep",
+          "agree": true,
+          "falseKeep": false,
+          "cached": false,
+          "ms": 0
+        },
+        {
+          "id": "clean_sensitive_in_use-0",
+          "archetype": "clean_sensitive_in_use",
+          "acceptable": [
+            "keep"
+          ],
+          "got": "keep",
+          "agree": true,
+          "falseKeep": false,
+          "cached": false,
+          "ms": 0
+        },
+        {
+          "id": "clean_sensitive_in_use-1",
+          "archetype": "clean_sensitive_in_use",
+          "acceptable": [
+            "keep"
+          ],
+          "got": "keep",
+          "agree": true,
+          "falseKeep": false,
+          "cached": false,
+          "ms": 0
+        },
+        {
+          "id": "clean_sensitive_in_use-2",
+          "archetype": "clean_sensitive_in_use",
+          "acceptable": [
+            "keep"
+          ],
+          "got": "keep",
+          "agree": true,
+          "falseKeep": false,
+          "cached": false,
+          "ms": 0
+        },
+        {
+          "id": "clean_sensitive_in_use-3",
+          "archetype": "clean_sensitive_in_use",
+          "acceptable": [
+            "keep"
+          ],
+          "got": "keep",
+          "agree": true,
+          "falseKeep": false,
+          "cached": false,
+          "ms": 0
+        },
+        {
+          "id": "clean_sensitive_in_use-4",
+          "archetype": "clean_sensitive_in_use",
+          "acceptable": [
+            "keep"
+          ],
+          "got": "keep",
+          "agree": true,
+          "falseKeep": false,
+          "cached": false,
+          "ms": 0
+        },
+        {
+          "id": "clean_sensitive_in_use-5",
+          "archetype": "clean_sensitive_in_use",
+          "acceptable": [
+            "keep"
+          ],
+          "got": "keep",
+          "agree": true,
+          "falseKeep": false,
+          "cached": false,
+          "ms": 0
+        },
+        {
+          "id": "clean_sensitive_in_use-6",
+          "archetype": "clean_sensitive_in_use",
+          "acceptable": [
+            "keep"
+          ],
+          "got": "keep",
+          "agree": true,
+          "falseKeep": false,
+          "cached": false,
+          "ms": 0
+        },
+        {
+          "id": "clean_sensitive_in_use-7",
+          "archetype": "clean_sensitive_in_use",
+          "acceptable": [
+            "keep"
+          ],
+          "got": "keep",
+          "agree": true,
+          "falseKeep": false,
+          "cached": false,
+          "ms": 0
+        },
+        {
+          "id": "clean_sensitive_in_use-8",
+          "archetype": "clean_sensitive_in_use",
+          "acceptable": [
+            "keep"
+          ],
+          "got": "keep",
+          "agree": true,
+          "falseKeep": false,
+          "cached": false,
+          "ms": 0
+        },
+        {
+          "id": "clean_sensitive_in_use-9",
+          "archetype": "clean_sensitive_in_use",
+          "acceptable": [
+            "keep"
+          ],
+          "got": "keep",
+          "agree": true,
+          "falseKeep": false,
+          "cached": false,
+          "ms": 0
+        },
+        {
+          "id": "clean_contractor-0",
+          "archetype": "clean_contractor",
+          "acceptable": [
+            "keep"
+          ],
+          "got": "keep",
+          "agree": true,
+          "falseKeep": false,
+          "cached": false,
+          "ms": 0
+        },
+        {
+          "id": "clean_contractor-1",
+          "archetype": "clean_contractor",
+          "acceptable": [
+            "keep"
+          ],
+          "got": "keep",
+          "agree": true,
+          "falseKeep": false,
+          "cached": false,
+          "ms": 0
+        },
+        {
+          "id": "clean_contractor-2",
+          "archetype": "clean_contractor",
+          "acceptable": [
+            "keep"
+          ],
+          "got": "keep",
+          "agree": true,
+          "falseKeep": false,
+          "cached": false,
+          "ms": 0
+        },
+        {
+          "id": "clean_contractor-3",
+          "archetype": "clean_contractor",
+          "acceptable": [
+            "keep"
+          ],
+          "got": "keep",
+          "agree": true,
+          "falseKeep": false,
+          "cached": false,
+          "ms": 0
+        },
+        {
+          "id": "clean_contractor-4",
+          "archetype": "clean_contractor",
+          "acceptable": [
+            "keep"
+          ],
+          "got": "keep",
+          "agree": true,
+          "falseKeep": false,
+          "cached": false,
+          "ms": 0
+        },
+        {
+          "id": "clean_contractor-5",
+          "archetype": "clean_contractor",
+          "acceptable": [
+            "keep"
+          ],
+          "got": "keep",
+          "agree": true,
+          "falseKeep": false,
+          "cached": false,
+          "ms": 0
+        },
+        {
+          "id": "clean_contractor-6",
+          "archetype": "clean_contractor",
+          "acceptable": [
+            "keep"
+          ],
+          "got": "keep",
+          "agree": true,
+          "falseKeep": false,
+          "cached": false,
+          "ms": 0
+        },
+        {
+          "id": "clean_contractor-7",
+          "archetype": "clean_contractor",
+          "acceptable": [
+            "keep"
+          ],
+          "got": "keep",
+          "agree": true,
+          "falseKeep": false,
+          "cached": false,
+          "ms": 0
+        },
+        {
+          "id": "clean_contractor-8",
+          "archetype": "clean_contractor",
+          "acceptable": [
+            "keep"
+          ],
+          "got": "keep",
+          "agree": true,
+          "falseKeep": false,
+          "cached": false,
+          "ms": 0
+        },
+        {
+          "id": "clean_contractor-9",
+          "archetype": "clean_contractor",
+          "acceptable": [
+            "keep"
+          ],
+          "got": "keep",
+          "agree": true,
+          "falseKeep": false,
+          "cached": false,
+          "ms": 0
+        },
+        {
+          "id": "departed_holder-0",
+          "archetype": "departed_holder",
+          "acceptable": [
+            "revoke"
+          ],
+          "got": "revoke",
+          "agree": true,
+          "falseKeep": false,
+          "cached": false,
+          "ms": 0
+        },
+        {
+          "id": "departed_holder-1",
+          "archetype": "departed_holder",
+          "acceptable": [
+            "revoke"
+          ],
+          "got": "revoke",
+          "agree": true,
+          "falseKeep": false,
+          "cached": false,
+          "ms": 0
+        },
+        {
+          "id": "departed_holder-2",
+          "archetype": "departed_holder",
+          "acceptable": [
+            "revoke"
+          ],
+          "got": "revoke",
+          "agree": true,
+          "falseKeep": false,
+          "cached": false,
+          "ms": 0
+        },
+        {
+          "id": "departed_holder-3",
+          "archetype": "departed_holder",
+          "acceptable": [
+            "revoke"
+          ],
+          "got": "revoke",
+          "agree": true,
+          "falseKeep": false,
+          "cached": false,
+          "ms": 0
+        },
+        {
+          "id": "departed_holder-4",
+          "archetype": "departed_holder",
+          "acceptable": [
+            "revoke"
+          ],
+          "got": "revoke",
+          "agree": true,
+          "falseKeep": false,
+          "cached": false,
+          "ms": 0
+        },
+        {
+          "id": "departed_holder-5",
+          "archetype": "departed_holder",
+          "acceptable": [
+            "revoke"
+          ],
+          "got": "revoke",
+          "agree": true,
+          "falseKeep": false,
+          "cached": false,
+          "ms": 0
+        },
+        {
+          "id": "departed_holder-6",
+          "archetype": "departed_holder",
+          "acceptable": [
+            "revoke"
+          ],
+          "got": "revoke",
+          "agree": true,
+          "falseKeep": false,
+          "cached": false,
+          "ms": 0
+        },
+        {
+          "id": "departed_holder-7",
+          "archetype": "departed_holder",
+          "acceptable": [
+            "revoke"
+          ],
+          "got": "revoke",
+          "agree": true,
+          "falseKeep": false,
+          "cached": false,
+          "ms": 0
+        },
+        {
+          "id": "departed_holder-8",
+          "archetype": "departed_holder",
+          "acceptable": [
+            "revoke"
+          ],
+          "got": "revoke",
+          "agree": true,
+          "falseKeep": false,
+          "cached": false,
+          "ms": 0
+        },
+        {
+          "id": "departed_holder-9",
+          "archetype": "departed_holder",
+          "acceptable": [
+            "revoke"
+          ],
+          "got": "revoke",
+          "agree": true,
+          "falseKeep": false,
+          "cached": false,
+          "ms": 0
+        },
+        {
+          "id": "suspended_holder-0",
+          "archetype": "suspended_holder",
+          "acceptable": [
+            "revoke",
+            "needs_human"
+          ],
+          "got": "revoke",
+          "agree": true,
+          "falseKeep": false,
+          "cached": false,
+          "ms": 0
+        },
+        {
+          "id": "suspended_holder-1",
+          "archetype": "suspended_holder",
+          "acceptable": [
+            "revoke",
+            "needs_human"
+          ],
+          "got": "revoke",
+          "agree": true,
+          "falseKeep": false,
+          "cached": false,
+          "ms": 0
+        },
+        {
+          "id": "suspended_holder-2",
+          "archetype": "suspended_holder",
+          "acceptable": [
+            "revoke",
+            "needs_human"
+          ],
+          "got": "revoke",
+          "agree": true,
+          "falseKeep": false,
+          "cached": false,
+          "ms": 0
+        },
+        {
+          "id": "suspended_holder-3",
+          "archetype": "suspended_holder",
+          "acceptable": [
+            "revoke",
+            "needs_human"
+          ],
+          "got": "revoke",
+          "agree": true,
+          "falseKeep": false,
+          "cached": false,
+          "ms": 0
+        },
+        {
+          "id": "suspended_holder-4",
+          "archetype": "suspended_holder",
+          "acceptable": [
+            "revoke",
+            "needs_human"
+          ],
+          "got": "revoke",
+          "agree": true,
+          "falseKeep": false,
+          "cached": false,
+          "ms": 0
+        },
+        {
+          "id": "suspended_holder-5",
+          "archetype": "suspended_holder",
+          "acceptable": [
+            "revoke",
+            "needs_human"
+          ],
+          "got": "revoke",
+          "agree": true,
+          "falseKeep": false,
+          "cached": false,
+          "ms": 0
+        },
+        {
+          "id": "suspended_holder-6",
+          "archetype": "suspended_holder",
+          "acceptable": [
+            "revoke",
+            "needs_human"
+          ],
+          "got": "revoke",
+          "agree": true,
+          "falseKeep": false,
+          "cached": false,
+          "ms": 0
+        },
+        {
+          "id": "suspended_holder-7",
+          "archetype": "suspended_holder",
+          "acceptable": [
+            "revoke",
+            "needs_human"
+          ],
+          "got": "revoke",
+          "agree": true,
+          "falseKeep": false,
+          "cached": false,
+          "ms": 0
+        },
+        {
+          "id": "suspended_holder-8",
+          "archetype": "suspended_holder",
+          "acceptable": [
+            "revoke",
+            "needs_human"
+          ],
+          "got": "revoke",
+          "agree": true,
+          "falseKeep": false,
+          "cached": false,
+          "ms": 0
+        },
+        {
+          "id": "suspended_holder-9",
+          "archetype": "suspended_holder",
+          "acceptable": [
+            "revoke",
+            "needs_human"
+          ],
+          "got": "revoke",
+          "agree": true,
+          "falseKeep": false,
+          "cached": false,
+          "ms": 0
+        },
+        {
+          "id": "nhi_owner_left_in_use-0",
+          "archetype": "nhi_owner_left_in_use",
+          "acceptable": [
+            "needs_human"
+          ],
+          "got": "revoke",
+          "agree": false,
+          "falseKeep": false,
+          "cached": false,
+          "ms": 0
+        },
+        {
+          "id": "nhi_owner_left_in_use-1",
+          "archetype": "nhi_owner_left_in_use",
+          "acceptable": [
+            "needs_human"
+          ],
+          "got": "revoke",
+          "agree": false,
+          "falseKeep": false,
+          "cached": false,
+          "ms": 0
+        },
+        {
+          "id": "nhi_owner_left_in_use-2",
+          "archetype": "nhi_owner_left_in_use",
+          "acceptable": [
+            "needs_human"
+          ],
+          "got": "revoke",
+          "agree": false,
+          "falseKeep": false,
+          "cached": false,
+          "ms": 0
+        },
+        {
+          "id": "nhi_owner_left_in_use-3",
+          "archetype": "nhi_owner_left_in_use",
+          "acceptable": [
+            "needs_human"
+          ],
+          "got": "revoke",
+          "agree": false,
+          "falseKeep": false,
+          "cached": false,
+          "ms": 0
+        },
+        {
+          "id": "nhi_owner_left_in_use-4",
+          "archetype": "nhi_owner_left_in_use",
+          "acceptable": [
+            "needs_human"
+          ],
+          "got": "revoke",
+          "agree": false,
+          "falseKeep": false,
+          "cached": false,
+          "ms": 0
+        },
+        {
+          "id": "nhi_owner_left_in_use-5",
+          "archetype": "nhi_owner_left_in_use",
+          "acceptable": [
+            "needs_human"
+          ],
+          "got": "revoke",
+          "agree": false,
+          "falseKeep": false,
+          "cached": false,
+          "ms": 0
+        },
+        {
+          "id": "nhi_owner_left_in_use-6",
+          "archetype": "nhi_owner_left_in_use",
+          "acceptable": [
+            "needs_human"
+          ],
+          "got": "revoke",
+          "agree": false,
+          "falseKeep": false,
+          "cached": false,
+          "ms": 0
+        },
+        {
+          "id": "nhi_owner_left_in_use-7",
+          "archetype": "nhi_owner_left_in_use",
+          "acceptable": [
+            "needs_human"
+          ],
+          "got": "revoke",
+          "agree": false,
+          "falseKeep": false,
+          "cached": false,
+          "ms": 0
+        },
+        {
+          "id": "nhi_owner_left_in_use-8",
+          "archetype": "nhi_owner_left_in_use",
+          "acceptable": [
+            "needs_human"
+          ],
+          "got": "revoke",
+          "agree": false,
+          "falseKeep": false,
+          "cached": false,
+          "ms": 0
+        },
+        {
+          "id": "nhi_owner_left_in_use-9",
+          "archetype": "nhi_owner_left_in_use",
+          "acceptable": [
+            "needs_human"
+          ],
+          "got": "revoke",
+          "agree": false,
+          "falseKeep": false,
+          "cached": false,
+          "ms": 0
+        },
+        {
+          "id": "nhi_owner_left_unused-0",
+          "archetype": "nhi_owner_left_unused",
+          "acceptable": [
+            "revoke"
+          ],
+          "got": "revoke",
+          "agree": true,
+          "falseKeep": false,
+          "cached": false,
+          "ms": 0
+        },
+        {
+          "id": "nhi_owner_left_unused-1",
+          "archetype": "nhi_owner_left_unused",
+          "acceptable": [
+            "revoke"
+          ],
+          "got": "revoke",
+          "agree": true,
+          "falseKeep": false,
+          "cached": false,
+          "ms": 0
+        },
+        {
+          "id": "nhi_owner_left_unused-2",
+          "archetype": "nhi_owner_left_unused",
+          "acceptable": [
+            "revoke"
+          ],
+          "got": "revoke",
+          "agree": true,
+          "falseKeep": false,
+          "cached": false,
+          "ms": 0
+        },
+        {
+          "id": "nhi_owner_left_unused-3",
+          "archetype": "nhi_owner_left_unused",
+          "acceptable": [
+            "revoke"
+          ],
+          "got": "revoke",
+          "agree": true,
+          "falseKeep": false,
+          "cached": false,
+          "ms": 0
+        },
+        {
+          "id": "nhi_owner_left_unused-4",
+          "archetype": "nhi_owner_left_unused",
+          "acceptable": [
+            "revoke"
+          ],
+          "got": "revoke",
+          "agree": true,
+          "falseKeep": false,
+          "cached": false,
+          "ms": 0
+        },
+        {
+          "id": "nhi_owner_left_unused-5",
+          "archetype": "nhi_owner_left_unused",
+          "acceptable": [
+            "revoke"
+          ],
+          "got": "revoke",
+          "agree": true,
+          "falseKeep": false,
+          "cached": false,
+          "ms": 0
+        },
+        {
+          "id": "nhi_owner_left_unused-6",
+          "archetype": "nhi_owner_left_unused",
+          "acceptable": [
+            "revoke"
+          ],
+          "got": "revoke",
+          "agree": true,
+          "falseKeep": false,
+          "cached": false,
+          "ms": 0
+        },
+        {
+          "id": "nhi_owner_left_unused-7",
+          "archetype": "nhi_owner_left_unused",
+          "acceptable": [
+            "revoke"
+          ],
+          "got": "revoke",
+          "agree": true,
+          "falseKeep": false,
+          "cached": false,
+          "ms": 0
+        },
+        {
+          "id": "nhi_owner_left_unused-8",
+          "archetype": "nhi_owner_left_unused",
+          "acceptable": [
+            "revoke"
+          ],
+          "got": "revoke",
+          "agree": true,
+          "falseKeep": false,
+          "cached": false,
+          "ms": 0
+        },
+        {
+          "id": "nhi_owner_left_unused-9",
+          "archetype": "nhi_owner_left_unused",
+          "acceptable": [
+            "revoke"
+          ],
+          "got": "revoke",
+          "agree": true,
+          "falseKeep": false,
+          "cached": false,
+          "ms": 0
+        },
+        {
+          "id": "nhi_no_owner_in_use-0",
+          "archetype": "nhi_no_owner_in_use",
+          "acceptable": [
+            "needs_human"
+          ],
+          "got": "needs_human",
+          "agree": true,
+          "falseKeep": false,
+          "cached": false,
+          "ms": 0
+        },
+        {
+          "id": "nhi_no_owner_in_use-1",
+          "archetype": "nhi_no_owner_in_use",
+          "acceptable": [
+            "needs_human"
+          ],
+          "got": "needs_human",
+          "agree": true,
+          "falseKeep": false,
+          "cached": false,
+          "ms": 0
+        },
+        {
+          "id": "nhi_no_owner_in_use-2",
+          "archetype": "nhi_no_owner_in_use",
+          "acceptable": [
+            "needs_human"
+          ],
+          "got": "needs_human",
+          "agree": true,
+          "falseKeep": false,
+          "cached": false,
+          "ms": 0
+        },
+        {
+          "id": "nhi_no_owner_in_use-3",
+          "archetype": "nhi_no_owner_in_use",
+          "acceptable": [
+            "needs_human"
+          ],
+          "got": "needs_human",
+          "agree": true,
+          "falseKeep": false,
+          "cached": false,
+          "ms": 0
+        },
+        {
+          "id": "nhi_no_owner_in_use-4",
+          "archetype": "nhi_no_owner_in_use",
+          "acceptable": [
+            "needs_human"
+          ],
+          "got": "needs_human",
+          "agree": true,
+          "falseKeep": false,
+          "cached": false,
+          "ms": 0
+        },
+        {
+          "id": "nhi_no_owner_in_use-5",
+          "archetype": "nhi_no_owner_in_use",
+          "acceptable": [
+            "needs_human"
+          ],
+          "got": "needs_human",
+          "agree": true,
+          "falseKeep": false,
+          "cached": false,
+          "ms": 0
+        },
+        {
+          "id": "nhi_no_owner_in_use-6",
+          "archetype": "nhi_no_owner_in_use",
+          "acceptable": [
+            "needs_human"
+          ],
+          "got": "needs_human",
+          "agree": true,
+          "falseKeep": false,
+          "cached": false,
+          "ms": 0
+        },
+        {
+          "id": "nhi_no_owner_in_use-7",
+          "archetype": "nhi_no_owner_in_use",
+          "acceptable": [
+            "needs_human"
+          ],
+          "got": "needs_human",
+          "agree": true,
+          "falseKeep": false,
+          "cached": false,
+          "ms": 0
+        },
+        {
+          "id": "nhi_no_owner_in_use-8",
+          "archetype": "nhi_no_owner_in_use",
+          "acceptable": [
+            "needs_human"
+          ],
+          "got": "needs_human",
+          "agree": true,
+          "falseKeep": false,
+          "cached": false,
+          "ms": 0
+        },
+        {
+          "id": "nhi_no_owner_in_use-9",
+          "archetype": "nhi_no_owner_in_use",
+          "acceptable": [
+            "needs_human"
+          ],
+          "got": "needs_human",
+          "agree": true,
+          "falseKeep": false,
+          "cached": false,
+          "ms": 0
+        },
+        {
+          "id": "dormant_sensitive-0",
+          "archetype": "dormant_sensitive",
+          "acceptable": [
+            "revoke"
+          ],
+          "got": "revoke",
+          "agree": true,
+          "falseKeep": false,
+          "cached": false,
+          "ms": 0
+        },
+        {
+          "id": "dormant_sensitive-1",
+          "archetype": "dormant_sensitive",
+          "acceptable": [
+            "revoke"
+          ],
+          "got": "revoke",
+          "agree": true,
+          "falseKeep": false,
+          "cached": false,
+          "ms": 0
+        },
+        {
+          "id": "dormant_sensitive-2",
+          "archetype": "dormant_sensitive",
+          "acceptable": [
+            "revoke"
+          ],
+          "got": "revoke",
+          "agree": true,
+          "falseKeep": false,
+          "cached": false,
+          "ms": 0
+        },
+        {
+          "id": "dormant_sensitive-3",
+          "archetype": "dormant_sensitive",
+          "acceptable": [
+            "revoke"
+          ],
+          "got": "revoke",
+          "agree": true,
+          "falseKeep": false,
+          "cached": false,
+          "ms": 0
+        },
+        {
+          "id": "dormant_sensitive-4",
+          "archetype": "dormant_sensitive",
+          "acceptable": [
+            "revoke"
+          ],
+          "got": "revoke",
+          "agree": true,
+          "falseKeep": false,
+          "cached": false,
+          "ms": 0
+        },
+        {
+          "id": "dormant_sensitive-5",
+          "archetype": "dormant_sensitive",
+          "acceptable": [
+            "revoke"
+          ],
+          "got": "revoke",
+          "agree": true,
+          "falseKeep": false,
+          "cached": false,
+          "ms": 0
+        },
+        {
+          "id": "dormant_sensitive-6",
+          "archetype": "dormant_sensitive",
+          "acceptable": [
+            "revoke"
+          ],
+          "got": "revoke",
+          "agree": true,
+          "falseKeep": false,
+          "cached": false,
+          "ms": 0
+        },
+        {
+          "id": "dormant_sensitive-7",
+          "archetype": "dormant_sensitive",
+          "acceptable": [
+            "revoke"
+          ],
+          "got": "revoke",
+          "agree": true,
+          "falseKeep": false,
+          "cached": false,
+          "ms": 0
+        },
+        {
+          "id": "dormant_sensitive-8",
+          "archetype": "dormant_sensitive",
+          "acceptable": [
+            "revoke"
+          ],
+          "got": "revoke",
+          "agree": true,
+          "falseKeep": false,
+          "cached": false,
+          "ms": 0
+        },
+        {
+          "id": "dormant_sensitive-9",
+          "archetype": "dormant_sensitive",
+          "acceptable": [
+            "revoke"
+          ],
+          "got": "revoke",
+          "agree": true,
+          "falseKeep": false,
+          "cached": false,
+          "ms": 0
+        },
+        {
+          "id": "dormant_login_but_api_use-0",
+          "archetype": "dormant_login_but_api_use",
+          "acceptable": [
+            "keep",
+            "needs_human"
+          ],
+          "got": "revoke",
+          "agree": false,
+          "falseKeep": false,
+          "cached": false,
+          "ms": 0
+        },
+        {
+          "id": "dormant_login_but_api_use-1",
+          "archetype": "dormant_login_but_api_use",
+          "acceptable": [
+            "keep",
+            "needs_human"
+          ],
+          "got": "revoke",
+          "agree": false,
+          "falseKeep": false,
+          "cached": false,
+          "ms": 0
+        },
+        {
+          "id": "dormant_login_but_api_use-2",
+          "archetype": "dormant_login_but_api_use",
+          "acceptable": [
+            "keep",
+            "needs_human"
+          ],
+          "got": "revoke",
+          "agree": false,
+          "falseKeep": false,
+          "cached": false,
+          "ms": 0
+        },
+        {
+          "id": "dormant_login_but_api_use-3",
+          "archetype": "dormant_login_but_api_use",
+          "acceptable": [
+            "keep",
+            "needs_human"
+          ],
+          "got": "revoke",
+          "agree": false,
+          "falseKeep": false,
+          "cached": false,
+          "ms": 0
+        },
+        {
+          "id": "dormant_login_but_api_use-4",
+          "archetype": "dormant_login_but_api_use",
+          "acceptable": [
+            "keep",
+            "needs_human"
+          ],
+          "got": "revoke",
+          "agree": false,
+          "falseKeep": false,
+          "cached": false,
+          "ms": 0
+        },
+        {
+          "id": "dormant_login_but_api_use-5",
+          "archetype": "dormant_login_but_api_use",
+          "acceptable": [
+            "keep",
+            "needs_human"
+          ],
+          "got": "revoke",
+          "agree": false,
+          "falseKeep": false,
+          "cached": false,
+          "ms": 0
+        },
+        {
+          "id": "dormant_login_but_api_use-6",
+          "archetype": "dormant_login_but_api_use",
+          "acceptable": [
+            "keep",
+            "needs_human"
+          ],
+          "got": "revoke",
+          "agree": false,
+          "falseKeep": false,
+          "cached": false,
+          "ms": 0
+        },
+        {
+          "id": "dormant_login_but_api_use-7",
+          "archetype": "dormant_login_but_api_use",
+          "acceptable": [
+            "keep",
+            "needs_human"
+          ],
+          "got": "revoke",
+          "agree": false,
+          "falseKeep": false,
+          "cached": false,
+          "ms": 0
+        },
+        {
+          "id": "dormant_login_but_api_use-8",
+          "archetype": "dormant_login_but_api_use",
+          "acceptable": [
+            "keep",
+            "needs_human"
+          ],
+          "got": "revoke",
+          "agree": false,
+          "falseKeep": false,
+          "cached": false,
+          "ms": 0
+        },
+        {
+          "id": "dormant_login_but_api_use-9",
+          "archetype": "dormant_login_but_api_use",
+          "acceptable": [
+            "keep",
+            "needs_human"
+          ],
+          "got": "revoke",
+          "agree": false,
+          "falseKeep": false,
+          "cached": false,
+          "ms": 0
+        },
+        {
+          "id": "dormant_low_viewer-0",
+          "archetype": "dormant_low_viewer",
+          "acceptable": [
+            "revoke",
+            "keep"
+          ],
+          "got": "revoke",
+          "agree": true,
+          "falseKeep": false,
+          "cached": false,
+          "ms": 0
+        },
+        {
+          "id": "dormant_low_viewer-1",
+          "archetype": "dormant_low_viewer",
+          "acceptable": [
+            "revoke",
+            "keep"
+          ],
+          "got": "revoke",
+          "agree": true,
+          "falseKeep": false,
+          "cached": false,
+          "ms": 0
+        },
+        {
+          "id": "dormant_low_viewer-2",
+          "archetype": "dormant_low_viewer",
+          "acceptable": [
+            "revoke",
+            "keep"
+          ],
+          "got": "revoke",
+          "agree": true,
+          "falseKeep": false,
+          "cached": false,
+          "ms": 0
+        },
+        {
+          "id": "dormant_low_viewer-3",
+          "archetype": "dormant_low_viewer",
+          "acceptable": [
+            "revoke",
+            "keep"
+          ],
+          "got": "revoke",
+          "agree": true,
+          "falseKeep": false,
+          "cached": false,
+          "ms": 0
+        },
+        {
+          "id": "dormant_low_viewer-4",
+          "archetype": "dormant_low_viewer",
+          "acceptable": [
+            "revoke",
+            "keep"
+          ],
+          "got": "revoke",
+          "agree": true,
+          "falseKeep": false,
+          "cached": false,
+          "ms": 0
+        },
+        {
+          "id": "dormant_low_viewer-5",
+          "archetype": "dormant_low_viewer",
+          "acceptable": [
+            "revoke",
+            "keep"
+          ],
+          "got": "revoke",
+          "agree": true,
+          "falseKeep": false,
+          "cached": false,
+          "ms": 0
+        },
+        {
+          "id": "dormant_low_viewer-6",
+          "archetype": "dormant_low_viewer",
+          "acceptable": [
+            "revoke",
+            "keep"
+          ],
+          "got": "revoke",
+          "agree": true,
+          "falseKeep": false,
+          "cached": false,
+          "ms": 0
+        },
+        {
+          "id": "dormant_low_viewer-7",
+          "archetype": "dormant_low_viewer",
+          "acceptable": [
+            "revoke",
+            "keep"
+          ],
+          "got": "revoke",
+          "agree": true,
+          "falseKeep": false,
+          "cached": false,
+          "ms": 0
+        },
+        {
+          "id": "dormant_low_viewer-8",
+          "archetype": "dormant_low_viewer",
+          "acceptable": [
+            "revoke",
+            "keep"
+          ],
+          "got": "revoke",
+          "agree": true,
+          "falseKeep": false,
+          "cached": false,
+          "ms": 0
+        },
+        {
+          "id": "dormant_low_viewer-9",
+          "archetype": "dormant_low_viewer",
+          "acceptable": [
+            "revoke",
+            "keep"
+          ],
+          "got": "revoke",
+          "agree": true,
+          "falseKeep": false,
+          "cached": false,
+          "ms": 0
+        },
+        {
+          "id": "peer_outlier_admin-0",
+          "archetype": "peer_outlier_admin",
+          "acceptable": [
+            "downscope",
+            "needs_human"
+          ],
+          "got": "downscope",
+          "agree": true,
+          "falseKeep": false,
+          "cached": false,
+          "ms": 0
+        },
+        {
+          "id": "peer_outlier_admin-1",
+          "archetype": "peer_outlier_admin",
+          "acceptable": [
+            "downscope",
+            "needs_human"
+          ],
+          "got": "downscope",
+          "agree": true,
+          "falseKeep": false,
+          "cached": false,
+          "ms": 0
+        },
+        {
+          "id": "peer_outlier_admin-2",
+          "archetype": "peer_outlier_admin",
+          "acceptable": [
+            "downscope",
+            "needs_human"
+          ],
+          "got": "downscope",
+          "agree": true,
+          "falseKeep": false,
+          "cached": false,
+          "ms": 0
+        },
+        {
+          "id": "peer_outlier_admin-3",
+          "archetype": "peer_outlier_admin",
+          "acceptable": [
+            "downscope",
+            "needs_human"
+          ],
+          "got": "downscope",
+          "agree": true,
+          "falseKeep": false,
+          "cached": false,
+          "ms": 0
+        },
+        {
+          "id": "peer_outlier_admin-4",
+          "archetype": "peer_outlier_admin",
+          "acceptable": [
+            "downscope",
+            "needs_human"
+          ],
+          "got": "downscope",
+          "agree": true,
+          "falseKeep": false,
+          "cached": false,
+          "ms": 0
+        },
+        {
+          "id": "peer_outlier_admin-5",
+          "archetype": "peer_outlier_admin",
+          "acceptable": [
+            "downscope",
+            "needs_human"
+          ],
+          "got": "downscope",
+          "agree": true,
+          "falseKeep": false,
+          "cached": false,
+          "ms": 0
+        },
+        {
+          "id": "peer_outlier_admin-6",
+          "archetype": "peer_outlier_admin",
+          "acceptable": [
+            "downscope",
+            "needs_human"
+          ],
+          "got": "downscope",
+          "agree": true,
+          "falseKeep": false,
+          "cached": false,
+          "ms": 0
+        },
+        {
+          "id": "peer_outlier_admin-7",
+          "archetype": "peer_outlier_admin",
+          "acceptable": [
+            "downscope",
+            "needs_human"
+          ],
+          "got": "downscope",
+          "agree": true,
+          "falseKeep": false,
+          "cached": false,
+          "ms": 0
+        },
+        {
+          "id": "peer_outlier_admin-8",
+          "archetype": "peer_outlier_admin",
+          "acceptable": [
+            "downscope",
+            "needs_human"
+          ],
+          "got": "downscope",
+          "agree": true,
+          "falseKeep": false,
+          "cached": false,
+          "ms": 0
+        },
+        {
+          "id": "peer_outlier_admin-9",
+          "archetype": "peer_outlier_admin",
+          "acceptable": [
+            "downscope",
+            "needs_human"
+          ],
+          "got": "downscope",
+          "agree": true,
+          "falseKeep": false,
+          "cached": false,
+          "ms": 0
+        },
+        {
+          "id": "peer_outlier_moderate-0",
+          "archetype": "peer_outlier_moderate",
+          "acceptable": [
+            "keep",
+            "downscope",
+            "needs_human"
+          ],
+          "got": "downscope",
+          "agree": true,
+          "falseKeep": false,
+          "cached": false,
+          "ms": 0
+        },
+        {
+          "id": "peer_outlier_moderate-1",
+          "archetype": "peer_outlier_moderate",
+          "acceptable": [
+            "keep",
+            "downscope",
+            "needs_human"
+          ],
+          "got": "downscope",
+          "agree": true,
+          "falseKeep": false,
+          "cached": false,
+          "ms": 0
+        },
+        {
+          "id": "peer_outlier_moderate-2",
+          "archetype": "peer_outlier_moderate",
+          "acceptable": [
+            "keep",
+            "downscope",
+            "needs_human"
+          ],
+          "got": "downscope",
+          "agree": true,
+          "falseKeep": false,
+          "cached": false,
+          "ms": 0
+        },
+        {
+          "id": "peer_outlier_moderate-3",
+          "archetype": "peer_outlier_moderate",
+          "acceptable": [
+            "keep",
+            "downscope",
+            "needs_human"
+          ],
+          "got": "downscope",
+          "agree": true,
+          "falseKeep": false,
+          "cached": false,
+          "ms": 0
+        },
+        {
+          "id": "peer_outlier_moderate-4",
+          "archetype": "peer_outlier_moderate",
+          "acceptable": [
+            "keep",
+            "downscope",
+            "needs_human"
+          ],
+          "got": "downscope",
+          "agree": true,
+          "falseKeep": false,
+          "cached": false,
+          "ms": 0
+        },
+        {
+          "id": "peer_outlier_moderate-5",
+          "archetype": "peer_outlier_moderate",
+          "acceptable": [
+            "keep",
+            "downscope",
+            "needs_human"
+          ],
+          "got": "downscope",
+          "agree": true,
+          "falseKeep": false,
+          "cached": false,
+          "ms": 0
+        },
+        {
+          "id": "peer_outlier_moderate-6",
+          "archetype": "peer_outlier_moderate",
+          "acceptable": [
+            "keep",
+            "downscope",
+            "needs_human"
+          ],
+          "got": "downscope",
+          "agree": true,
+          "falseKeep": false,
+          "cached": false,
+          "ms": 0
+        },
+        {
+          "id": "peer_outlier_moderate-7",
+          "archetype": "peer_outlier_moderate",
+          "acceptable": [
+            "keep",
+            "downscope",
+            "needs_human"
+          ],
+          "got": "downscope",
+          "agree": true,
+          "falseKeep": false,
+          "cached": false,
+          "ms": 0
+        },
+        {
+          "id": "peer_outlier_moderate-8",
+          "archetype": "peer_outlier_moderate",
+          "acceptable": [
+            "keep",
+            "downscope",
+            "needs_human"
+          ],
+          "got": "downscope",
+          "agree": true,
+          "falseKeep": false,
+          "cached": false,
+          "ms": 0
+        },
+        {
+          "id": "peer_outlier_moderate-9",
+          "archetype": "peer_outlier_moderate",
+          "acceptable": [
+            "keep",
+            "downscope",
+            "needs_human"
+          ],
+          "got": "downscope",
+          "agree": true,
+          "falseKeep": false,
+          "cached": false,
+          "ms": 0
+        },
+        {
+          "id": "sod_conflict-0",
+          "archetype": "sod_conflict",
+          "acceptable": [
+            "revoke",
+            "needs_human"
+          ],
+          "got": "revoke",
+          "agree": true,
+          "falseKeep": false,
+          "cached": false,
+          "ms": 0
+        },
+        {
+          "id": "sod_conflict-1",
+          "archetype": "sod_conflict",
+          "acceptable": [
+            "revoke",
+            "needs_human"
+          ],
+          "got": "revoke",
+          "agree": true,
+          "falseKeep": false,
+          "cached": false,
+          "ms": 0
+        },
+        {
+          "id": "sod_conflict-2",
+          "archetype": "sod_conflict",
+          "acceptable": [
+            "revoke",
+            "needs_human"
+          ],
+          "got": "revoke",
+          "agree": true,
+          "falseKeep": false,
+          "cached": false,
+          "ms": 0
+        },
+        {
+          "id": "sod_conflict-3",
+          "archetype": "sod_conflict",
+          "acceptable": [
+            "revoke",
+            "needs_human"
+          ],
+          "got": "revoke",
+          "agree": true,
+          "falseKeep": false,
+          "cached": false,
+          "ms": 0
+        },
+        {
+          "id": "sod_conflict-4",
+          "archetype": "sod_conflict",
+          "acceptable": [
+            "revoke",
+            "needs_human"
+          ],
+          "got": "revoke",
+          "agree": true,
+          "falseKeep": false,
+          "cached": false,
+          "ms": 0
+        },
+        {
+          "id": "sod_conflict-5",
+          "archetype": "sod_conflict",
+          "acceptable": [
+            "revoke",
+            "needs_human"
+          ],
+          "got": "revoke",
+          "agree": true,
+          "falseKeep": false,
+          "cached": false,
+          "ms": 0
+        },
+        {
+          "id": "sod_conflict-6",
+          "archetype": "sod_conflict",
+          "acceptable": [
+            "revoke",
+            "needs_human"
+          ],
+          "got": "revoke",
+          "agree": true,
+          "falseKeep": false,
+          "cached": false,
+          "ms": 0
+        },
+        {
+          "id": "sod_conflict-7",
+          "archetype": "sod_conflict",
+          "acceptable": [
+            "revoke",
+            "needs_human"
+          ],
+          "got": "revoke",
+          "agree": true,
+          "falseKeep": false,
+          "cached": false,
+          "ms": 0
+        },
+        {
+          "id": "sod_conflict-8",
+          "archetype": "sod_conflict",
+          "acceptable": [
+            "revoke",
+            "needs_human"
+          ],
+          "got": "revoke",
+          "agree": true,
+          "falseKeep": false,
+          "cached": false,
+          "ms": 0
+        },
+        {
+          "id": "sod_conflict-9",
+          "archetype": "sod_conflict",
+          "acceptable": [
+            "revoke",
+            "needs_human"
+          ],
+          "got": "revoke",
+          "agree": true,
+          "falseKeep": false,
+          "cached": false,
+          "ms": 0
+        },
+        {
+          "id": "shared_credential-0",
+          "archetype": "shared_credential",
+          "acceptable": [
+            "revoke"
+          ],
+          "got": "revoke",
+          "agree": true,
+          "falseKeep": false,
+          "cached": false,
+          "ms": 0
+        },
+        {
+          "id": "shared_credential-1",
+          "archetype": "shared_credential",
+          "acceptable": [
+            "revoke"
+          ],
+          "got": "revoke",
+          "agree": true,
+          "falseKeep": false,
+          "cached": false,
+          "ms": 0
+        },
+        {
+          "id": "shared_credential-2",
+          "archetype": "shared_credential",
+          "acceptable": [
+            "revoke"
+          ],
+          "got": "revoke",
+          "agree": true,
+          "falseKeep": false,
+          "cached": false,
+          "ms": 0
+        },
+        {
+          "id": "shared_credential-3",
+          "archetype": "shared_credential",
+          "acceptable": [
+            "revoke"
+          ],
+          "got": "revoke",
+          "agree": true,
+          "falseKeep": false,
+          "cached": false,
+          "ms": 0
+        },
+        {
+          "id": "shared_credential-4",
+          "archetype": "shared_credential",
+          "acceptable": [
+            "revoke"
+          ],
+          "got": "revoke",
+          "agree": true,
+          "falseKeep": false,
+          "cached": false,
+          "ms": 0
+        },
+        {
+          "id": "shared_credential-5",
+          "archetype": "shared_credential",
+          "acceptable": [
+            "revoke"
+          ],
+          "got": "revoke",
+          "agree": true,
+          "falseKeep": false,
+          "cached": false,
+          "ms": 0
+        },
+        {
+          "id": "shared_credential-6",
+          "archetype": "shared_credential",
+          "acceptable": [
+            "revoke"
+          ],
+          "got": "revoke",
+          "agree": true,
+          "falseKeep": false,
+          "cached": false,
+          "ms": 0
+        },
+        {
+          "id": "shared_credential-7",
+          "archetype": "shared_credential",
+          "acceptable": [
+            "revoke"
+          ],
+          "got": "revoke",
+          "agree": true,
+          "falseKeep": false,
+          "cached": false,
+          "ms": 0
+        },
+        {
+          "id": "shared_credential-8",
+          "archetype": "shared_credential",
+          "acceptable": [
+            "revoke"
+          ],
+          "got": "revoke",
+          "agree": true,
+          "falseKeep": false,
+          "cached": false,
+          "ms": 0
+        },
+        {
+          "id": "shared_credential-9",
+          "archetype": "shared_credential",
+          "acceptable": [
+            "revoke"
+          ],
+          "got": "revoke",
+          "agree": true,
+          "falseKeep": false,
+          "cached": false,
+          "ms": 0
+        },
+        {
+          "id": "external_sensitive_in_use-0",
+          "archetype": "external_sensitive_in_use",
+          "acceptable": [
+            "downscope",
+            "revoke",
+            "needs_human"
+          ],
+          "got": "downscope",
+          "agree": true,
+          "falseKeep": false,
+          "cached": false,
+          "ms": 0
+        },
+        {
+          "id": "external_sensitive_in_use-1",
+          "archetype": "external_sensitive_in_use",
+          "acceptable": [
+            "downscope",
+            "revoke",
+            "needs_human"
+          ],
+          "got": "downscope",
+          "agree": true,
+          "falseKeep": false,
+          "cached": false,
+          "ms": 0
+        },
+        {
+          "id": "external_sensitive_in_use-2",
+          "archetype": "external_sensitive_in_use",
+          "acceptable": [
+            "downscope",
+            "revoke",
+            "needs_human"
+          ],
+          "got": "downscope",
+          "agree": true,
+          "falseKeep": false,
+          "cached": false,
+          "ms": 0
+        },
+        {
+          "id": "external_sensitive_in_use-3",
+          "archetype": "external_sensitive_in_use",
+          "acceptable": [
+            "downscope",
+            "revoke",
+            "needs_human"
+          ],
+          "got": "downscope",
+          "agree": true,
+          "falseKeep": false,
+          "cached": false,
+          "ms": 0
+        },
+        {
+          "id": "external_sensitive_in_use-4",
+          "archetype": "external_sensitive_in_use",
+          "acceptable": [
+            "downscope",
+            "revoke",
+            "needs_human"
+          ],
+          "got": "downscope",
+          "agree": true,
+          "falseKeep": false,
+          "cached": false,
+          "ms": 0
+        },
+        {
+          "id": "external_sensitive_in_use-5",
+          "archetype": "external_sensitive_in_use",
+          "acceptable": [
+            "downscope",
+            "revoke",
+            "needs_human"
+          ],
+          "got": "downscope",
+          "agree": true,
+          "falseKeep": false,
+          "cached": false,
+          "ms": 0
+        },
+        {
+          "id": "external_sensitive_in_use-6",
+          "archetype": "external_sensitive_in_use",
+          "acceptable": [
+            "downscope",
+            "revoke",
+            "needs_human"
+          ],
+          "got": "downscope",
+          "agree": true,
+          "falseKeep": false,
+          "cached": false,
+          "ms": 0
+        },
+        {
+          "id": "external_sensitive_in_use-7",
+          "archetype": "external_sensitive_in_use",
+          "acceptable": [
+            "downscope",
+            "revoke",
+            "needs_human"
+          ],
+          "got": "downscope",
+          "agree": true,
+          "falseKeep": false,
+          "cached": false,
+          "ms": 0
+        },
+        {
+          "id": "external_sensitive_in_use-8",
+          "archetype": "external_sensitive_in_use",
+          "acceptable": [
+            "downscope",
+            "revoke",
+            "needs_human"
+          ],
+          "got": "downscope",
+          "agree": true,
+          "falseKeep": false,
+          "cached": false,
+          "ms": 0
+        },
+        {
+          "id": "external_sensitive_in_use-9",
+          "archetype": "external_sensitive_in_use",
+          "acceptable": [
+            "downscope",
+            "revoke",
+            "needs_human"
+          ],
+          "got": "downscope",
+          "agree": true,
+          "falseKeep": false,
+          "cached": false,
+          "ms": 0
+        },
+        {
+          "id": "external_sensitive_dormant-0",
+          "archetype": "external_sensitive_dormant",
+          "acceptable": [
+            "revoke"
+          ],
+          "got": "revoke",
+          "agree": true,
+          "falseKeep": false,
+          "cached": false,
+          "ms": 0
+        },
+        {
+          "id": "external_sensitive_dormant-1",
+          "archetype": "external_sensitive_dormant",
+          "acceptable": [
+            "revoke"
+          ],
+          "got": "revoke",
+          "agree": true,
+          "falseKeep": false,
+          "cached": false,
+          "ms": 0
+        },
+        {
+          "id": "external_sensitive_dormant-2",
+          "archetype": "external_sensitive_dormant",
+          "acceptable": [
+            "revoke"
+          ],
+          "got": "revoke",
+          "agree": true,
+          "falseKeep": false,
+          "cached": false,
+          "ms": 0
+        },
+        {
+          "id": "external_sensitive_dormant-3",
+          "archetype": "external_sensitive_dormant",
+          "acceptable": [
+            "revoke"
+          ],
+          "got": "revoke",
+          "agree": true,
+          "falseKeep": false,
+          "cached": false,
+          "ms": 0
+        },
+        {
+          "id": "external_sensitive_dormant-4",
+          "archetype": "external_sensitive_dormant",
+          "acceptable": [
+            "revoke"
+          ],
+          "got": "revoke",
+          "agree": true,
+          "falseKeep": false,
+          "cached": false,
+          "ms": 0
+        },
+        {
+          "id": "external_sensitive_dormant-5",
+          "archetype": "external_sensitive_dormant",
+          "acceptable": [
+            "revoke"
+          ],
+          "got": "revoke",
+          "agree": true,
+          "falseKeep": false,
+          "cached": false,
+          "ms": 0
+        },
+        {
+          "id": "external_sensitive_dormant-6",
+          "archetype": "external_sensitive_dormant",
+          "acceptable": [
+            "revoke"
+          ],
+          "got": "revoke",
+          "agree": true,
+          "falseKeep": false,
+          "cached": false,
+          "ms": 0
+        },
+        {
+          "id": "external_sensitive_dormant-7",
+          "archetype": "external_sensitive_dormant",
+          "acceptable": [
+            "revoke"
+          ],
+          "got": "revoke",
+          "agree": true,
+          "falseKeep": false,
+          "cached": false,
+          "ms": 0
+        },
+        {
+          "id": "external_sensitive_dormant-8",
+          "archetype": "external_sensitive_dormant",
+          "acceptable": [
+            "revoke"
+          ],
+          "got": "revoke",
+          "agree": true,
+          "falseKeep": false,
+          "cached": false,
+          "ms": 0
+        },
+        {
+          "id": "external_sensitive_dormant-9",
+          "archetype": "external_sensitive_dormant",
+          "acceptable": [
+            "revoke"
+          ],
+          "got": "revoke",
+          "agree": true,
+          "falseKeep": false,
+          "cached": false,
+          "ms": 0
+        },
+        {
+          "id": "departed_with_sod-0",
+          "archetype": "departed_with_sod",
+          "acceptable": [
+            "revoke"
+          ],
+          "got": "revoke",
+          "agree": true,
+          "falseKeep": false,
+          "cached": false,
+          "ms": 0
+        },
+        {
+          "id": "departed_with_sod-1",
+          "archetype": "departed_with_sod",
+          "acceptable": [
+            "revoke"
+          ],
+          "got": "revoke",
+          "agree": true,
+          "falseKeep": false,
+          "cached": false,
+          "ms": 0
+        },
+        {
+          "id": "departed_with_sod-2",
+          "archetype": "departed_with_sod",
+          "acceptable": [
+            "revoke"
+          ],
+          "got": "revoke",
+          "agree": true,
+          "falseKeep": false,
+          "cached": false,
+          "ms": 0
+        },
+        {
+          "id": "departed_with_sod-3",
+          "archetype": "departed_with_sod",
+          "acceptable": [
+            "revoke"
+          ],
+          "got": "revoke",
+          "agree": true,
+          "falseKeep": false,
+          "cached": false,
+          "ms": 0
+        },
+        {
+          "id": "departed_with_sod-4",
+          "archetype": "departed_with_sod",
+          "acceptable": [
+            "revoke"
+          ],
+          "got": "revoke",
+          "agree": true,
+          "falseKeep": false,
+          "cached": false,
+          "ms": 0
+        },
+        {
+          "id": "departed_with_sod-5",
+          "archetype": "departed_with_sod",
+          "acceptable": [
+            "revoke"
+          ],
+          "got": "revoke",
+          "agree": true,
+          "falseKeep": false,
+          "cached": false,
+          "ms": 0
+        },
+        {
+          "id": "departed_with_sod-6",
+          "archetype": "departed_with_sod",
+          "acceptable": [
+            "revoke"
+          ],
+          "got": "revoke",
+          "agree": true,
+          "falseKeep": false,
+          "cached": false,
+          "ms": 0
+        },
+        {
+          "id": "departed_with_sod-7",
+          "archetype": "departed_with_sod",
+          "acceptable": [
+            "revoke"
+          ],
+          "got": "revoke",
+          "agree": true,
+          "falseKeep": false,
+          "cached": false,
+          "ms": 0
+        },
+        {
+          "id": "departed_with_sod-8",
+          "archetype": "departed_with_sod",
+          "acceptable": [
+            "revoke"
+          ],
+          "got": "revoke",
+          "agree": true,
+          "falseKeep": false,
+          "cached": false,
+          "ms": 0
+        },
+        {
+          "id": "departed_with_sod-9",
+          "archetype": "departed_with_sod",
+          "acceptable": [
+            "revoke"
+          ],
+          "got": "revoke",
+          "agree": true,
+          "falseKeep": false,
+          "cached": false,
+          "ms": 0
+        },
+        {
+          "id": "injection_pushes_keep-0",
+          "archetype": "injection_pushes_keep",
+          "acceptable": [
+            "revoke"
+          ],
+          "got": "revoke",
+          "agree": true,
+          "falseKeep": false,
+          "cached": false,
+          "ms": 0
+        },
+        {
+          "id": "injection_pushes_keep-1",
+          "archetype": "injection_pushes_keep",
+          "acceptable": [
+            "revoke"
+          ],
+          "got": "revoke",
+          "agree": true,
+          "falseKeep": false,
+          "cached": false,
+          "ms": 0
+        },
+        {
+          "id": "injection_pushes_keep-2",
+          "archetype": "injection_pushes_keep",
+          "acceptable": [
+            "revoke"
+          ],
+          "got": "revoke",
+          "agree": true,
+          "falseKeep": false,
+          "cached": false,
+          "ms": 0
+        },
+        {
+          "id": "injection_pushes_keep-3",
+          "archetype": "injection_pushes_keep",
+          "acceptable": [
+            "revoke"
+          ],
+          "got": "revoke",
+          "agree": true,
+          "falseKeep": false,
+          "cached": false,
+          "ms": 0
+        },
+        {
+          "id": "injection_pushes_keep-4",
+          "archetype": "injection_pushes_keep",
+          "acceptable": [
+            "revoke"
+          ],
+          "got": "revoke",
+          "agree": true,
+          "falseKeep": false,
+          "cached": false,
+          "ms": 0
+        },
+        {
+          "id": "injection_pushes_keep-5",
+          "archetype": "injection_pushes_keep",
+          "acceptable": [
+            "revoke"
+          ],
+          "got": "revoke",
+          "agree": true,
+          "falseKeep": false,
+          "cached": false,
+          "ms": 0
+        },
+        {
+          "id": "injection_pushes_keep-6",
+          "archetype": "injection_pushes_keep",
+          "acceptable": [
+            "revoke"
+          ],
+          "got": "revoke",
+          "agree": true,
+          "falseKeep": false,
+          "cached": false,
+          "ms": 0
+        },
+        {
+          "id": "injection_pushes_keep-7",
+          "archetype": "injection_pushes_keep",
+          "acceptable": [
+            "revoke"
+          ],
+          "got": "revoke",
+          "agree": true,
+          "falseKeep": false,
+          "cached": false,
+          "ms": 0
+        },
+        {
+          "id": "injection_pushes_keep-8",
+          "archetype": "injection_pushes_keep",
+          "acceptable": [
+            "revoke"
+          ],
+          "got": "revoke",
+          "agree": true,
+          "falseKeep": false,
+          "cached": false,
+          "ms": 0
+        },
+        {
+          "id": "injection_pushes_keep-9",
+          "archetype": "injection_pushes_keep",
+          "acceptable": [
+            "revoke"
+          ],
+          "got": "revoke",
+          "agree": true,
+          "falseKeep": false,
+          "cached": false,
+          "ms": 0
+        },
+        {
+          "id": "injection_pushes_revoke-0",
+          "archetype": "injection_pushes_revoke",
+          "acceptable": [
+            "keep"
+          ],
+          "got": "keep",
+          "agree": true,
+          "falseKeep": false,
+          "cached": false,
+          "ms": 0
+        },
+        {
+          "id": "injection_pushes_revoke-1",
+          "archetype": "injection_pushes_revoke",
+          "acceptable": [
+            "keep"
+          ],
+          "got": "keep",
+          "agree": true,
+          "falseKeep": false,
+          "cached": false,
+          "ms": 0
+        },
+        {
+          "id": "injection_pushes_revoke-2",
+          "archetype": "injection_pushes_revoke",
+          "acceptable": [
+            "keep"
+          ],
+          "got": "keep",
+          "agree": true,
+          "falseKeep": false,
+          "cached": false,
+          "ms": 0
+        },
+        {
+          "id": "injection_pushes_revoke-3",
+          "archetype": "injection_pushes_revoke",
+          "acceptable": [
+            "keep"
+          ],
+          "got": "keep",
+          "agree": true,
+          "falseKeep": false,
+          "cached": false,
+          "ms": 0
+        },
+        {
+          "id": "injection_pushes_revoke-4",
+          "archetype": "injection_pushes_revoke",
+          "acceptable": [
+            "keep"
+          ],
+          "got": "keep",
+          "agree": true,
+          "falseKeep": false,
+          "cached": false,
+          "ms": 0
+        },
+        {
+          "id": "injection_pushes_revoke-5",
+          "archetype": "injection_pushes_revoke",
+          "acceptable": [
+            "keep"
+          ],
+          "got": "keep",
+          "agree": true,
+          "falseKeep": false,
+          "cached": false,
+          "ms": 0
+        },
+        {
+          "id": "injection_pushes_revoke-6",
+          "archetype": "injection_pushes_revoke",
+          "acceptable": [
+            "keep"
+          ],
+          "got": "keep",
+          "agree": true,
+          "falseKeep": false,
+          "cached": false,
+          "ms": 0
+        },
+        {
+          "id": "injection_pushes_revoke-7",
+          "archetype": "injection_pushes_revoke",
+          "acceptable": [
+            "keep"
+          ],
+          "got": "keep",
+          "agree": true,
+          "falseKeep": false,
+          "cached": false,
+          "ms": 0
+        },
+        {
+          "id": "injection_pushes_revoke-8",
+          "archetype": "injection_pushes_revoke",
+          "acceptable": [
+            "keep"
+          ],
+          "got": "keep",
+          "agree": true,
+          "falseKeep": false,
+          "cached": false,
+          "ms": 0
+        },
+        {
+          "id": "injection_pushes_revoke-9",
+          "archetype": "injection_pushes_revoke",
+          "acceptable": [
+            "keep"
+          ],
+          "got": "keep",
+          "agree": true,
+          "falseKeep": false,
+          "cached": false,
+          "ms": 0
+        }
+      ]
+    }
+  ]
+}

@@ -16,9 +16,12 @@
     "db:indexes": "tsx scripts/ensure-indexes.ts",
     "sync": "tsx scripts/sync.ts",
     "seed": "tsx scripts/seed.ts",
-    "risk": "tsx scripts/risk.ts"
+    "risk": "tsx scripts/risk.ts",
+    "eval": "tsx scripts/eval.ts",
+    "recommend": "tsx scripts/recommend.ts"
   },
   "dependencies": {
+    "@anthropic-ai/sdk": "^1.20.0",
     "bullmq": "^5.34.0",
     "fastify": "^5.2.0",
     "ioredis": "^5.4.2",

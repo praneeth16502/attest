@@ -2,7 +2,7 @@
 
 **Access reviews people can trust.** Attest syncs identities and entitlements from SaaS apps (people, service accounts and AI agents), finds risky access, and gives reviewers a keep / revoke / downscope recommendation with cited evidence. Reviewers then spend their time on the risky 10%, not on rubber-stamping the other 90%.
 
-> 🚧 Work in progress. Done so far: data model, sync engine, GitHub / Google Workspace / Slack connectors, synthetic 1M-grant company, risk engine, review campaigns.
+> 🚧 Work in progress. Done so far: data model, sync engine, GitHub / Google Workspace / Slack connectors, synthetic 1M-grant company, risk engine, review campaigns, AI recommender with evals.
 
 ## Try it in one command
 
@@ -78,6 +78,24 @@ Six deterministic rules: dormant access, orphaned accounts (including NHIs whose
 
 A campaign turns every grant in scope into a review item: scored from its findings, given a rule-based recommendation with cited evidence, and routed to the NHI's owner, the app owner or the person's manager. Reviewers see the riskiest items first; in the small synthetic company that's 4.4% of 39k items. Reassigning to someone with no relationship to the person or the app is refused as a likely wrong approver. Keeping an SoD conflict needs a reason and an expiry, and the finding reopens when the exemption expires. Each campaign reports its rubber-stamp rate. Details: [docs/campaigns.md](docs/campaigns.md).
 
+## AI recommender
+
+On the items that need attention, a model replaces the rule-based recommendation with one that weighs context. For example: a bot whose owner left but which still runs needs a new owner, not revocation. Guardrails keep it honest:
+
+- It may cite only evidence keys that exist; anything else falls back to the rules.
+- Confidence under 0.6 becomes "needs a human".
+- It never says keep on high-risk access, or for someone who has left.
+- Text from source apps is treated as data. The eval includes items whose entitlement names try to inject instructions.
+
+Items that look alike share one call. The model sits behind a provider-agnostic `LLMClient` interface. Details: [ADR-003](docs/adr/003-ai-guardrails.md).
+
+| On 200 labelled items | Agreement | False keeps |
+|---|---|---|
+| Rules | 90.0% | 0 |
+| Model | pending: `npm run eval -- --llm` | |
+
+Labelling policy and limits: [docs/evals.md](docs/evals.md).
+
 ## Run locally
 
 Needs Docker, plus Node 22 for development.
@@ -108,6 +126,6 @@ npm test
 | Synthetic company: 1.08M grants, seeded through the real sync engine | ✅ |
 | Risk engine: 6 rules, finding lifecycle | ✅ |
 | Campaigns, routing, decisions, SoD exemptions with expiry | ✅ |
-| AI recommender + evals | ⏳ |
+| AI recommender, guardrails, 200-item eval set | ✅ (model numbers pending) |
 | 1M-grant benchmark | ⏳ |
 | Dashboard | ⏳ |

@@ -197,12 +197,26 @@ export type Recommendation = "keep" | "revoke" | "downscope";
 export type RoutingReason = "app_owner" | "manager" | "nhi_owner" | "fallback" | "reassigned";
 export type ApproverWarning = "self_review" | "reviewer_inactive" | "no_relationship";
 
+/** Why a guardrail changed or replaced the model's answer. */
+export type GuardrailCode =
+  | "invalid_output"
+  | "uncited_evidence"
+  | "unknown_evidence_key"
+  | "low_confidence"
+  | "high_risk_not_auto_certified"
+  | "refused"
+  | "llm_error";
+
 export interface ItemRecommendation {
   value: Recommendation | "needs_human";
   confidence: number;
   reasons: string[];
   citedEvidenceKeys: string[];
   source: "llm" | "rules";
+  /** The model that answered, when source is llm. */
+  model?: string;
+  /** Set when a guardrail overrode the model, or forced the rules fallback. */
+  guardrail?: GuardrailCode;
 }
 
 /** One grant under review inside a campaign. Display fields are copied in so the queue API needs no joins. */
@@ -296,4 +310,5 @@ export const C = {
   decisions: "decisions",
   remediationTasks: "remediationTasks",
   exemptions: "exemptions",
+  recommendationCache: "recommendationCache",
 } as const;
