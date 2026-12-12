@@ -52,7 +52,7 @@ Every record a run sees gets `lastSeenRunId`. When a **full** run finishes with 
 
 A partial run never sweeps: a failed grants page would otherwise look like thousands of revoked grants. There's a test for exactly this. Incremental runs never sweep either, because "not returned" means "not changed", not "gone".
 
-**Cost:** stamping `lastSeenRunId` is a write per unchanged record, which partly undoes what the hash check saves. It's one `updateMany` per page, it only touches one field and one index, and the Day-11 benchmark will measure it. If it's too expensive, the alternative is to keep the run's seen ids in a Redis set and diff at the end. That moves cost from Mongo writes to Redis memory: ~1M ids for the largest app.
+**Cost:** stamping `lastSeenRunId` is a write per unchanged record, which partly undoes what the hash check saves. It's one `updateMany` per page and only touches one field and one index. It hasn't been isolated in a profile yet; the benchmark covered the risk run, campaigns and the API, not sync. Seeding 1.08M grants through the engine took 37 minutes with the process mostly idle (126 s of CPU), so the database round trips are the place to look first. If stamping turns out too expensive, the alternative is to keep the run's seen ids in a Redis set and diff at the end. That moves cost from Mongo writes to Redis memory: ~1M ids for the largest app.
 
 ### 5. Rate limits: two layers
 

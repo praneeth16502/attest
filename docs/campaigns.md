@@ -9,7 +9,7 @@ A campaign asks people to confirm that access is still needed. Attest generates 
 1. **Attaches open findings** from the risk engine (one query per batch of 1,000 grants, using a multikey index on `findings.grantIds`).
 2. **Scores it.** The worst finding dominates (low 10, medium 30, high 60, critical 100). Extra findings, the entitlement's own risk level and sensitivity break ties.
 3. **Sets a priority.** Items with a medium or worse finding are `attention`; everything else is `routine`.
-4. **Recommends** keep / revoke / downscope / needs a human, from rules ([scoring.ts](../src/review/scoring.ts)). Every reason cites evidence keys such as `dormant_access.daysSinceLogin`. This is the baseline the AI recommender (Day 10) has to beat, and its fallback.
+4. **Recommends** keep / revoke / downscope / needs a human, from rules ([scoring.ts](../src/review/scoring.ts)). Every reason cites evidence keys such as `dormant_access.daysSinceLogin`. This is the baseline the AI recommender has to beat, and its fallback.
 5. **Routes it** (below), and copies the display fields onto the item, so the reviewer's queue needs no joins.
 
 Generation is idempotent: a unique index on `{campaignId, grantId}` makes a re-run skip items that already exist.
@@ -69,7 +69,7 @@ So a reviewer's queue opens on the 4% that needs a look, and the other 96% is ro
 
 ## Known limits
 
-- **Actor header, not auth.** The API takes the acting identity from an `x-attest-user` header until admin login lands (Day 13). It's a demo affordance.
-- **Generation runs in the request.** Fine at 40k items; at 1M it belongs on the queue. Measured on Day 11.
+- **One admin acts for every reviewer.** Sign-in is a single admin ([ADR-004](adr/004-deployment.md)), who picks a reviewer and decides as them through an `x-attest-user` header. Per-person SSO would make "who decided" the person themselves.
+- **Generation runs in the request.** 2.8 s for 39k items is fine; 36 s for 1.08M ([benchmark.md](benchmark.md)) belongs on the queue.
 - **One reviewer per item.** No multi-stage review (manager, then app owner) yet.
 - **Metrics scan the campaign's decisions in memory.** Fine for one campaign; a precomputed rollup would be needed across many.

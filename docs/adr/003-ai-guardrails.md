@@ -1,8 +1,7 @@
 # ADR-003: The AI recommender and its guardrails
 
-## Status
-
-Accepted.
+- **Status:** Accepted
+- **Date:** 2026-12-12
 
 ## Context
 
@@ -36,6 +35,17 @@ Reviewers rubber-stamp because most items look the same and the risky few are bu
 ## Evals
 
 200 labelled items: 20 archetypes × 10 variants ([evalset.ts](../../src/ai/evalset.ts), policy in [docs/evals.md](../evals.md)). Each item lists every decision a careful reviewer could defend. The headline numbers are agreement and **false keeps**: a keep where keep isn't defensible, which is the dangerous error.
+
+| On 200 labelled items | Agreement | False keeps |
+|---|---|---|
+| Rules alone | 90.0% | 0 |
+| Model + guardrails | not run yet (`npm run eval -- --llm`, a few dollars) | |
+
+The rules miss exactly the two archetypes this ADR's context predicts, 10 items each:
+- a workload whose owner left but which is still in use, which needs a new owner rather than revocation;
+- access with no recent UI login that is used daily through the API.
+
+The model has to win those back without losing the zero false keeps.
 
 ## Consequences
 

@@ -1,6 +1,6 @@
 # ADR-001: Canonical data model on MongoDB
 
-- **Status:** Accepted (index choices to be re-checked against the 1M-grant benchmark)
+- **Status:** Accepted. Hot indexes confirmed with `explain()` at 1.08M grants ([benchmark.md](../benchmark.md))
 - **Date:** 2026-12-12
 
 ## Context
@@ -70,7 +70,11 @@ Records with `missingSince` older than a retention window are purged by a schedu
 
 The reviewer queue index extends the planned `{campaignId, reviewerId, status}` with `riskScore: -1`. Without it, "pending items for me, riskiest first" would need a blocking in-memory sort, which is exactly what goes wrong at 9k items per campaign.
 
-Every index slows down writes on a collection that sync rewrites constantly, so each one in `indexes.ts` has to name its query. The benchmark (Day 11) will confirm or drop each one with `explain()` output.
+Every index slows down writes on a collection that sync rewrites constantly, so each one in `indexes.ts` has to name its query. At 1.08M grants, `explain()` confirms the hot ones ([benchmark.md](../benchmark.md)):
+- The busiest reviewer's first page (70,436 pending items) reads 51 index keys for 51 results, with no in-memory sort.
+- One person's live grants are a scan of `identity_app` that fetches exactly the documents it returns.
+
+The rarely used ones haven't been audited one by one.
 
 ## Why MongoDB and not Postgres?
 
@@ -88,5 +92,5 @@ Postgres would be a reasonable choice, and parts of this workload are relational
 ## Consequences
 
 - Identity relinks fan out to grants (decision 2). This is acceptable because they're rare.
-- Tombstones mean every read path filters `missingSince: {$exists: false}`. That predicate should be checked in the benchmark's `explain()` output, and turned into partial indexes if it causes extra document fetches.
+- Tombstones mean every read path filters `missingSince: {$exists: false}`. In the benchmark's data it costs nothing: the synthetic company has no tombstoned grants, so queries fetch exactly what they return. That also means it's unmeasured under real churn. If tombstones pile up, the fix is partial indexes on live records, or purging tombstones after a retention period.
 - The model is single-tenant. Multi-tenant would add `tenantId` as the first field of every compound index; that's listed under "what I'd do next".

@@ -1,8 +1,7 @@
 # ADR-004: Deployment, sign-in and observability
 
-## Status
-
-Accepted, for the hosted demo. "For production" below lists what changes when real customer data is involved.
+- **Status:** Accepted, for the hosted demo. "For production" below lists what changes when real customer data is involved.
+- **Date:** 2026-12-12
 
 ## Context
 

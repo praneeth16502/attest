@@ -11,8 +11,9 @@ const objectId = z.string().refine((s) => ObjectId.isValid(s) && s.length === 24
 const idParams = z.object({ id: objectId });
 
 /**
- * Who is acting. Until admin login lands (Day 13), the dashboard sends the
- * reviewer's identity id in `x-attest-user`. This is a demo affordance, not auth.
+ * Whom the signed-in admin is reviewing as (src/auth.ts gates the API). The
+ * dashboard sends that reviewer's identity id in `x-attest-user`, and decisions
+ * record it as their actor. Per-person sign-in (SSO) would replace this header.
  */
 function actor(req: FastifyRequest): ObjectId {
   const raw = req.headers["x-attest-user"];

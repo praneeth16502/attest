@@ -11,3 +11,4 @@ key.json
 service-account*.json
 dist-web/
 .bench/
+notes/

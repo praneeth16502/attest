@@ -5,7 +5,7 @@
  *
  *   MONGO_URL=mongodb://127.0.0.1:27018 MONGO_DB=attest_full npm run bench -- --label before
  *
- * Seed first (once; about 47 minutes at full scale):
+ * Seed first (once; about 37 minutes at full scale on a 12-core laptop):
  *   MONGO_URL=... MONGO_DB=attest_full npm run seed -- --scale full --now 2026-12-12
  *
  * It replaces findings, campaigns and review items in that database. Latency

@@ -537,18 +537,21 @@ function architecture(t: Theme) {
     box(cols[0]!, rows[0]!, "Connectors", ["Google Workspace, GitHub, Slack", "people, bots, service accounts,", "agents, OAuth apps"]),
     box(cols[1]!, rows[0]!, "Sync engine", ["one BullMQ job per page", "idempotent upserts, hash skipping", "rate limits pause one connector"]),
     box(cols[2]!, rows[0]!, "Access graph", ["MongoDB: identities, accounts,", "roles, 1M+ grants", "tombstones after full syncs"]),
-    box(cols[2]!, rows[1]!, "Risk engine", ["6 deterministic rules", "findings with citable evidence", "64 s over 1.08M grants"]),
+    box(cols[2]!, rows[1]!, "Risk engine", ["6 deterministic rules", "findings with citable evidence", "7 s nightly over 1.08M grants"]),
     box(cols[1]!, rows[1]!, "Review campaigns", ["routed to owner, then manager", "riskiest first, never self-review", "SoD exemptions expire"]),
     box(cols[0]!, rows[1]!, "Reviewer dashboard", ["keep, revoke, downscope", "dry-run remediation tasks", "rubber-stamp detection"]),
     box(cols[1]!, rows[2]!, "AI recommender", ["only on items needing attention", "must cite real evidence", "guardrails, rules fallback"], t.second),
+    box(cols[0]!, rows[2]!, "API", ["Fastify, admin sign-in", "index-served queues, 20 ms p95", "counters instead of counting"]),
+    box(cols[2]!, rows[2]!, "Runs on AWS", ["CloudFront, one instance, CDK", "OpenTelemetry to X-Ray, CloudWatch", "nightly risk run, demo reset"], t.muted),
     arrow(cols[0]! + bw, mid(rows[0]!), cols[1]! - 4, mid(rows[0]!)),
     arrow(cols[1]! + bw, mid(rows[0]!), cols[2]! - 4, mid(rows[0]!)),
     arrow(cols[2]! + bw / 2, rows[0]! + bh, cols[2]! + bw / 2, rows[1]! - 4),
     arrow(cols[2]!, mid(rows[1]!), cols[1]! + bw + 4, mid(rows[1]!)),
     arrow(cols[1]!, mid(rows[1]!), cols[0]! + bw + 4, mid(rows[1]!)),
+    `<line x1="${cols[0]! + bw / 2}" y1="${rows[2]! - 4}" x2="${cols[0]! + bw / 2}" y2="${rows[1]! + bh + 4}" stroke="${t.ink2}" stroke-width="1.5" marker-start="url(#ah-${t.name})" marker-end="url(#ah-${t.name})"/>`,
     `<line x1="${cols[1]! + bw / 2}" y1="${rows[2]! - 4}" x2="${cols[1]! + bw / 2}" y2="${rows[1]! + bh + 4}" stroke="${t.ink2}" stroke-width="1.5" marker-start="url(#ah-${t.name})" marker-end="url(#ah-${t.name})"/>`,
   ].join("\n");
-  return frame(t, h, "Attest architecture", "Connectors feed a sync engine into an access graph in MongoDB; a risk engine finds risky access; campaigns route sorted reviews to reviewers in a dashboard, with an AI recommender on the items needing attention.", body);
+  return frame(t, h, "Attest architecture", "Connectors feed a sync engine into an access graph in MongoDB; a risk engine finds risky access; campaigns route sorted reviews to reviewers in a dashboard served by a Fastify API behind sign-in, with an AI recommender on the items needing attention. It runs on AWS behind CloudFront, with OpenTelemetry traces and metrics.", body);
 }
 
 /** An animated terminal replaying a real recorded run: SMIL, so it plays inside a README <img>. */
