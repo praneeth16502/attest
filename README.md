@@ -8,7 +8,7 @@
 
 ### Narrated demo (1 min 43 s)
 
-<a href="docs/video/attest-demo.mp4"><img alt="Narrated demo video: the reviewer dashboard with a revoke recommendation and its cited evidence. Click to play." src="docs/img/demo-video-poster.jpg" width="880"></a>
+https://github.com/user-attachments/assets/75d026b0-aead-4d63-ad8d-c6517d1c084e
 
 <sub>Sound on. Recorded frame by frame from a real run by [scripts/video.ts](scripts/video.ts) and encoded with [scripts/video/encode.swift](scripts/video/encode.swift).</sub>
 
