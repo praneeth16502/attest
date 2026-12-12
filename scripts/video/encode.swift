@@ -3,7 +3,9 @@
 // in as AAC. Built-in macOS frameworks only, no ffmpeg.
 //
 //   swiftc -O scripts/video/encode.swift -o dist-video/encode
-//   dist-video/encode dist-video attest-demo.mp4
+//   dist-video/encode dist-video attest-demo.mp4 [video bit rate, default 3500000]
+//
+// The default keeps a 2-minute video under GitHub's 10 MB upload limit for READMEs.
 
 import AVFoundation
 import AppKit
@@ -19,7 +21,8 @@ struct Manifest: Decodable {
 func fail(_ msg: String) -> Never { FileHandle.standardError.write((msg + "\n").data(using: .utf8)!); exit(1) }
 
 let args = CommandLine.arguments
-guard args.count == 3 else { fail("usage: encode <work dir> <out.mp4>") }
+guard args.count == 3 || args.count == 4 else { fail("usage: encode <work dir> <out.mp4> [bit rate]") }
+let bitRate = args.count == 4 ? Int(args[3]) ?? 3_500_000 : 3_500_000
 let work = URL(fileURLWithPath: args[1])
 let outURL = URL(fileURLWithPath: args[2])
 let m = try JSONDecoder().decode(Manifest.self, from: Data(contentsOf: work.appendingPathComponent("manifest.json")))
@@ -36,9 +39,9 @@ let input = AVAssetWriterInput(mediaType: .video, outputSettings: [
   AVVideoCodecKey: AVVideoCodecType.h264,
   AVVideoWidthKey: W, AVVideoHeightKey: H,
   AVVideoCompressionPropertiesKey: [
-    AVVideoAverageBitRateKey: 6_000_000,
+    AVVideoAverageBitRateKey: bitRate,
     AVVideoProfileLevelKey: AVVideoProfileLevelH264HighAutoLevel,
-    AVVideoMaxKeyFrameIntervalKey: m.fps * 2,
+    AVVideoMaxKeyFrameIntervalKey: m.fps * 10, // mostly still screens: keyframes dominate the size
   ],
 ])
 input.expectsMediaDataInRealTime = false
