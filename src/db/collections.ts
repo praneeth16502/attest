@@ -161,6 +161,8 @@ export interface Finding {
   lastDetectedAt: Date;
   lastDetectedRunId: ObjectId;
   resolvedAt?: Date;
+  /** Hash of the stored content; a re-run that finds the same thing only bumps the run marker. */
+  contentHash?: string;
 }
 
 /** One run of the risk engine; per-rule timings feed the scale benchmark. */
@@ -311,4 +313,5 @@ export const C = {
   remediationTasks: "remediationTasks",
   exemptions: "exemptions",
   recommendationCache: "recommendationCache",
+  reviewerWorkload: "reviewerWorkload",
 } as const;

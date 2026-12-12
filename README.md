@@ -52,9 +52,11 @@ Every number below is measured, not typed in: `npm run report` re-measures them 
 </picture>
 
 <picture>
-  <source media="(prefers-color-scheme: dark)" srcset="docs/img/scale-dark.svg">
-  <img alt="A risk run over 1.08 million grants takes 64.2 seconds; unused access (30.8 s) and unusual-for-team (26.4 s) take 89% of it" src="docs/img/scale-light.svg" width="880">
+  <source media="(prefers-color-scheme: dark)" srcset="docs/img/benchmark-dark.svg">
+  <img alt="Profiled at 1.08 million grants: the nightly risk run went from 45.6 s to 7.3 s, campaign generation from 57.1 s to 36.2 s, the reviewer list from 2.0 s to 35 ms and campaign metrics from 2.3 s to 33 ms at p95; the reviewer queue stayed at 20 ms" src="docs/img/benchmark-light.svg" width="880">
 </picture>
+
+What was slow and why, with `explain()` output and profiles: [docs/benchmark.md](docs/benchmark.md).
 
 <picture>
   <source media="(prefers-color-scheme: dark)" srcset="docs/img/routing-dark.svg">
@@ -63,14 +65,15 @@ Every number below is measured, not typed in: `npm run report` re-measures them 
 
 <details><summary>The same numbers as tables</summary>
 
-| Rule (1.08M grants) | Findings | Time |
-|---|---|---|
-| Dormant access | 77,496 | 30.8 s |
-| Peer outlier | 6,782 | 26.4 s |
-| Orphaned account | 15,581 | 6.2 s |
-| Shared credential | 268 | 0.5 s |
-| Sensitive external | 307 | 0.1 s |
-| SoD conflict | 84 | 0.05 s |
+| Path (1.08M grants) | Before p95 | After p95 | Fix |
+|---|---|---|---|
+| Risk run, nightly re-run | 45.6 s | 7.3 s | Skip writes for unchanged findings; rules run concurrently; peer grouping in MongoDB |
+| Campaign generation (1.08M items) | 57.1 s | 36.2 s | Parallel `_id`-range workers, inserts overlap reads |
+| Reviewer list | 1,965 ms | 35 ms | Per-reviewer counters, kept current with `$inc` |
+| Campaign metrics | 2,254 ms | 33 ms | Same counters, summed server-side |
+| Reviewer queue page | 19.6 ms | 19.5 ms | None: one index scan, 51 keys for 51 results |
+
+Risk and campaign times are medians of runs, not p95.
 
 | Campaign (39,393 items) | Items |
 |---|---|
@@ -198,4 +201,4 @@ npm test
 | Reviewer dashboard: queue, cited evidence, keyboard decisions, health, remediation | ✅ |
 | Recorded walkthrough (GIF, from a real run) | ✅ |
 | Narrated demo video | ⏳ |
-| 1M-grant benchmark | ⏳ |
+| 1M-grant benchmark: profiled, before/after, findings verified identical | ✅ |

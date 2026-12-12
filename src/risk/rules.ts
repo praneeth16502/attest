@@ -200,8 +200,11 @@ export const orphanedAccount: Rule = async (ctx) => {
  * who use the same app. Peers are the same department for people and the same
  * kind (agent, service, bot) for non-human identities. Low-risk grants are ignored.
  *
- * Two passes over grants with in-memory counts: simple and predictable. This is
- * one of the paths the scale benchmark profiles.
+ * Profiled at 1.08M grants (docs/benchmark.md): the cost was shipping every
+ * grant to Node, twice. Now MongoDB groups server-side (each identity's
+ * non-low roles, each identity's apps; both at once), Node counts holders and
+ * peers per group from ~50k summaries, and only the outlier grants themselves
+ * are fetched.
  */
 export const peerOutlier: Rule = async (ctx) => {
   const groupOf = new Map<string, string>();
@@ -213,59 +216,96 @@ export const peerOutlier: Rule = async (ctx) => {
     }
   }
 
-  // Peers per (app, group): identities in the group with a live account in the app.
-  const peers = new Map<string, number>();
-  for await (const a of ctx.db
-    .collection(C.accounts)
-    .find({ identityId: { $exists: true }, ...ACTIVE_ACCOUNT }, { projection: { identityId: 1, appId: 1 } })) {
-    const g = groupOf.get(hex(a.identityId as ObjectId));
-    if (!g) continue;
-    const key = `${hex(a.appId as ObjectId)}|${g}`;
-    peers.set(key, (peers.get(key) ?? 0) + 1);
-  }
-
-  const grants = () =>
+  const nonLow = [...ctx.entitlements.values()].filter((e) => e.riskLevel !== "low").map((e) => e.id);
+  const byIdentity = (collection: string, match: Document, field: "entitlementId" | "appId") =>
     ctx.db
-      .collection(C.grants)
-      .find({ identityId: { $exists: true }, ...LIVE }, { projection: { identityId: 1, entitlementId: 1, appId: 1, accountId: 1 } });
+      .collection(collection)
+      .aggregate<{ _id: ObjectId; ids: ObjectId[] }>([{ $match: match }, { $group: { _id: "$identityId", ids: { $push: "$" + field } } }], { allowDiskUse: true })
+      .toArray();
+  const [rolesOf, appsOf] = await Promise.all([
+    byIdentity(C.grants, { entitlementId: { $in: nonLow }, identityId: { $exists: true }, ...LIVE }, "entitlementId"),
+    byIdentity(C.accounts, { identityId: { $exists: true }, ...ACTIVE_ACCOUNT }, "appId"),
+  ]);
 
-  const holders = new Map<string, number>();
-  for await (const g of grants()) {
-    const grp = groupOf.get(hex(g.identityId as ObjectId));
+  // Peers per (app, group): live accounts of the group's identities in the app.
+  const peers = new Map<string, number>();
+  for (const { _id, ids } of appsOf) {
+    const grp = groupOf.get(hex(_id));
     if (!grp) continue;
-    const key = `${hex(g.entitlementId as ObjectId)}|${grp}`;
-    holders.set(key, (holders.get(key) ?? 0) + 1);
+    for (const app of ids) {
+      const key = `${hex(app)}|${grp}`;
+      peers.set(key, (peers.get(key) ?? 0) + 1);
+    }
+  }
+  // Holders per (role, group).
+  const holders = new Map<string, number>();
+  for (const { _id, ids } of rolesOf) {
+    const grp = groupOf.get(hex(_id));
+    if (!grp) continue;
+    for (const ent of ids) {
+      const key = `${hex(ent)}|${grp}`;
+      holders.set(key, (holders.get(key) ?? 0) + 1);
+    }
   }
 
-  for await (const g of grants()) {
-    const grp = groupOf.get(hex(g.identityId as ObjectId));
-    const e = ctx.entitlements.get(hex(g.entitlementId as ObjectId));
-    if (!grp || !e || e.riskLevel === "low") continue;
-    const peerCount = peers.get(`${hex(g.appId as ObjectId)}|${grp}`) ?? 0;
-    if (peerCount < ctx.config.minPeers) continue;
-    const holding = holders.get(`${hex(g.entitlementId as ObjectId)}|${grp}`) ?? 0;
-    const share = holding / peerCount;
-    if (share >= ctx.config.peerShareThreshold) continue;
-    await ctx.emit({
-      type: "peer_outlier",
-      fingerprint: `peer_outlier:${hex(g._id as ObjectId)}`,
-      identityId: g.identityId,
-      appId: g.appId,
-      accountIds: [g.accountId],
-      grantIds: [g._id],
-      severity: e.riskLevel,
-      evidence: {
-        app: ctx.appNames.get(hex(g.appId as ObjectId)) ?? hex(g.appId as ObjectId),
-        entitlement: e.name,
-        entitlementRisk: e.riskLevel,
-        sensitive: e.sensitive,
-        peerGroup: grp,
-        peersWithAppAccess: peerCount,
-        peersWithEntitlement: holding,
-        peerShare: Math.round(share * 1000) / 1000,
-        thresholdShare: ctx.config.peerShareThreshold,
-      },
-    });
+  // Identities holding a role that few of their peers hold: the only grants worth fetching.
+  const isRare = (entHex: string, grp: string) => {
+    const e = ctx.entitlements.get(entHex);
+    if (!e) return false;
+    const peerCount = peers.get(`${hex(e.appId)}|${grp}`) ?? 0;
+    return peerCount >= ctx.config.minPeers && (holders.get(`${entHex}|${grp}`) ?? 0) / peerCount < ctx.config.peerShareThreshold;
+  };
+  const suspects = new Map<string, ObjectId>();
+  const suspectRoles = new Map<string, ObjectId>();
+  for (const { _id, ids } of rolesOf) {
+    const grp = groupOf.get(hex(_id));
+    if (!grp) continue;
+    for (const ent of ids) {
+      if (!isRare(hex(ent), grp)) continue;
+      suspects.set(hex(_id), _id);
+      suspectRoles.set(hex(ent), ent);
+    }
+  }
+
+  for (const batch of chunk([...suspects.values()], 1_000)) {
+    const grants = await ctx.db
+      .collection(C.grants)
+      .find(
+        { identityId: { $in: batch }, entitlementId: { $in: [...suspectRoles.values()] }, ...LIVE },
+        { projection: { identityId: 1, entitlementId: 1, appId: 1, accountId: 1 } },
+      )
+      .sort({ _id: 1 })
+      .toArray();
+    for (const g of grants) {
+      const grp = groupOf.get(hex(g.identityId as ObjectId));
+      const e = ctx.entitlements.get(hex(g.entitlementId as ObjectId));
+      if (!grp || !e) continue;
+      const peerCount = peers.get(`${hex(g.appId as ObjectId)}|${grp}`) ?? 0;
+      if (peerCount < ctx.config.minPeers) continue;
+      const holding = holders.get(`${hex(g.entitlementId as ObjectId)}|${grp}`) ?? 0;
+      const share = holding / peerCount;
+      if (share >= ctx.config.peerShareThreshold) continue;
+      await ctx.emit({
+        type: "peer_outlier",
+        fingerprint: `peer_outlier:${hex(g._id as ObjectId)}`,
+        identityId: g.identityId,
+        appId: g.appId,
+        accountIds: [g.accountId],
+        grantIds: [g._id],
+        severity: e.riskLevel,
+        evidence: {
+          app: ctx.appNames.get(hex(g.appId as ObjectId)) ?? hex(g.appId as ObjectId),
+          entitlement: e.name,
+          entitlementRisk: e.riskLevel,
+          sensitive: e.sensitive,
+          peerGroup: grp,
+          peersWithAppAccess: peerCount,
+          peersWithEntitlement: holding,
+          peerShare: Math.round(share * 1000) / 1000,
+          thresholdShare: ctx.config.peerShareThreshold,
+        },
+      });
+    }
   }
 };
 

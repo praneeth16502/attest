@@ -9,6 +9,7 @@ import { buildApp } from "../src/app.js";
 import { C, type Campaign, type Finding, type ReviewItem } from "../src/db/collections.js";
 import { runRiskEngine } from "../src/risk/engine.js";
 import { seedWorld } from "../src/synthetic/seed.js";
+import { countWorkload, getWorkload, type ReviewerWorkload } from "../src/review/workload.js";
 import { SCALES } from "../src/synthetic/world.js";
 
 const NOW = new Date("2026-12-12T00:00:00.000Z");
@@ -233,6 +234,30 @@ describe("review API", () => {
     const found = (await app.inject({ method: "GET", url: `/api/identities?q=${encodeURIComponent(person!.displayName)}` })).json();
     expect(found.some((p: { _id: string }) => p._id === person!._id.toHexString())).toBe(true);
     expect((await app.inject({ method: "GET", url: `/api/identities?q=${encodeURIComponent("(.*[")}` })).statusCode).toBe(200);
+  });
+
+  it("keeps per-reviewer counters equal to a recount through decisions and reassignments", async () => {
+    const c = await newCampaign();
+    const id = new ObjectId(c._id);
+    const pending = (await items(c._id)).filter((x) => x.reviewerId && x.status === "pending");
+    const attention = pending.filter((x) => x.priority === "attention").slice(0, 3);
+    const routine = pending.filter((x) => x.priority === "routine").slice(0, 3);
+    for (const it of [...attention.slice(0, 2), ...routine.slice(0, 2)]) {
+      expect((await app.inject({ method: "POST", url: `/api/review-items/${it._id}/decision`, headers: as(it.reviewerId), payload: { decision: "revoke" } })).statusCode).toBe(201);
+    }
+    const target = pending.find((x) => !x.reviewerId!.equals(attention[2]!.reviewerId!))!.reviewerId!;
+    for (const it of [attention[2]!, routine[2]!]) {
+      const res = await app.inject({ method: "POST", url: `/api/review-items/${it._id}/reassign`, payload: { reviewerId: target.toHexString(), force: true } });
+      expect(res.statusCode).toBe(200);
+    }
+    const key = (r: ReviewerWorkload) => `${r.reviewerId?.toHexString() ?? "-"} ${r.total} ${r.pending} ${r.attentionPending}`;
+    const stored = (await getWorkload(db, id)).filter((r) => r.total > 0).map(key).sort();
+    const recount = (await countWorkload(db, id)).map(key).sort();
+    expect(stored).toEqual(recount);
+
+    const m = (await app.inject({ method: "GET", url: `/api/campaigns/${c._id}/metrics` })).json();
+    expect(m.items.decided).toBe(4);
+    expect(m.items.attentionPending).toBe(c.counts!.attention - 2);
   });
 
   it("serves the dashboard for app routes and JSON 404s under /api", async () => {

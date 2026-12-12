@@ -1,0 +1,172 @@
+{
+  "label": "before",
+  "measuredAt": "2026-12-12T15:11:17.649Z",
+  "commit": "e698d74",
+  "machine": {
+    "cpus": 12,
+    "cpu": "Intel(R) Core(TM) i7-9750H CPU @ 2.60GHz",
+    "memGb": 17,
+    "node": "v26.15.0",
+    "mongo": "8.3.16"
+  },
+  "data": {
+    "grants": 1078850,
+    "accounts": 610895
+  },
+  "concurrency": 8,
+  "risk": [
+    {
+      "kind": "first",
+      "ms": 51567,
+      "findings": 100518,
+      "peakRssMb": 300,
+      "rules": {
+        "dormant_access": {
+          "findings": 77496,
+          "ms": 24303
+        },
+        "orphaned_account": {
+          "findings": 15581,
+          "ms": 4588
+        },
+        "peer_outlier": {
+          "findings": 6782,
+          "ms": 22002
+        },
+        "sod_conflict": {
+          "findings": 84,
+          "ms": 47
+        },
+        "shared_credential": {
+          "findings": 268,
+          "ms": 414
+        },
+        "sensitive_external": {
+          "findings": 307,
+          "ms": 95
+        }
+      }
+    },
+    {
+      "kind": "rerun",
+      "ms": 46144,
+      "findings": 100518,
+      "peakRssMb": 304,
+      "rules": {
+        "dormant_access": {
+          "findings": 77496,
+          "ms": 21490
+        },
+        "orphaned_account": {
+          "findings": 15581,
+          "ms": 4323
+        },
+        "peer_outlier": {
+          "findings": 6782,
+          "ms": 19827
+        },
+        "sod_conflict": {
+          "findings": 84,
+          "ms": 38
+        },
+        "shared_credential": {
+          "findings": 268,
+          "ms": 361
+        },
+        "sensitive_external": {
+          "findings": 307,
+          "ms": 88
+        }
+      }
+    },
+    {
+      "kind": "rerun",
+      "ms": 45119,
+      "findings": 100518,
+      "peakRssMb": 307,
+      "rules": {
+        "dormant_access": {
+          "findings": 77496,
+          "ms": 20399
+        },
+        "orphaned_account": {
+          "findings": 15581,
+          "ms": 4377
+        },
+        "peer_outlier": {
+          "findings": 6782,
+          "ms": 19831
+        },
+        "sod_conflict": {
+          "findings": 84,
+          "ms": 37
+        },
+        "shared_credential": {
+          "findings": 268,
+          "ms": 343
+        },
+        "sensitive_external": {
+          "findings": 307,
+          "ms": 87
+        }
+      }
+    }
+  ],
+  "campaign": [
+    {
+      "ms": 56518,
+      "items": 1078850,
+      "attention": 43992,
+      "peakRssMb": 383
+    },
+    {
+      "ms": 57054,
+      "items": 1078850,
+      "attention": 43992,
+      "peakRssMb": 391
+    },
+    {
+      "ms": 57238,
+      "items": 1078850,
+      "attention": 43992,
+      "peakRssMb": 394
+    }
+  ],
+  "api": {
+    "queueFirstPage": {
+      "n": 1000,
+      "p50": 6.3,
+      "p95": 19.6,
+      "p99": 21.9,
+      "max": 33.4
+    },
+    "queueDeepPage": {
+      "n": 180,
+      "p50": 15.9,
+      "p95": 18.7,
+      "p99": 19.6,
+      "max": 20.3
+    },
+    "itemDetail": {
+      "n": 500,
+      "p50": 4.9,
+      "p95": 7,
+      "p99": 8.1,
+      "max": 9
+    },
+    "reviewersList": {
+      "n": 30,
+      "p50": 1882.4,
+      "p95": 1965.1,
+      "p99": 1977.5,
+      "max": 1977.5
+    },
+    "campaignMetrics": {
+      "n": 30,
+      "p50": 2074.6,
+      "p95": 2253.9,
+      "p99": 2289.1,
+      "max": 2289.1
+    }
+  }
+}

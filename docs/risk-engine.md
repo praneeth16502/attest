@@ -57,21 +57,19 @@ seeded in 25.0 s { identities: 5060, accounts: 23112, entitlements: 317, grants:
   sensitive_external: 43 findings in 22 ms
 ```
 
-### Full-scale run (1.08M grants, local, in-memory MongoDB, MacBook)
+### Full-scale run (1.08M grants)
 
-| Rule | Findings | Time |
-|---|---|---|
-| `dormant_access` | 77,496 (73,403 low) | 30.8 s |
-| `orphaned_account` | 15,581 | 6.2 s |
-| `peer_outlier` | 6,782 | 26.4 s |
-| `sod_conflict` | 84 | 0.05 s |
-| `shared_credential` | 268 | 0.5 s |
-| `sensitive_external` | 307 | 0.1 s |
-| **Whole run** | 100,518 | **64.2 s** |
+| Rule | Findings |
+|---|---|
+| `dormant_access` | 77,496 (73,403 low) |
+| `orphaned_account` | 15,581 |
+| `peer_outlier` | 6,782 |
+| `sod_conflict` | 84 |
+| `shared_credential` | 268 |
+| `sensitive_external` | 307 |
+| **Whole run** | **100,518** |
 
-Seeding the full company through the sync engine took **47 minutes** (about 380 grants/s), with a peak of 984 MB of memory. Neither number has been profiled yet.
-
-These timings are a **baseline**, not tuned. `dormant_access` and `peer_outlier` stream every grant, and they're the paths the Day-11 profiling work targets.
+A nightly re-run takes **7.3 s** and a first run 9.7 s, down from 45.6 s and 51.6 s before profiling. The rules now run concurrently, so per-rule times overlap and no longer add up to the total. The profile, the fixes and the check that every finding stayed identical are in [benchmark.md](benchmark.md).
 
 ## Known limits
 

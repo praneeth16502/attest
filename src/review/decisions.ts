@@ -1,4 +1,5 @@
 import { ObjectId, type Db } from "mongodb";
+import { countDecided, countReassigned } from "./workload.js";
 import {
   C,
   type ApproverWarning,
@@ -97,6 +98,7 @@ export async function decide(db: Db, input: DecideInput, now = new Date()): Prom
     .collection<ReviewItem>(C.reviewItems)
     .updateOne({ _id: item._id, status: "pending" }, { $set: { status: "decided", decisionId } });
   if (claimed.modifiedCount === 0) throw new ReviewError(409, "already_decided", "this item has already been decided");
+  await countDecided(db, item);
 
   let exemption: Exemption | undefined;
   if (input.exemption) {
@@ -169,9 +171,16 @@ export async function reassign(
     throw new ReviewError(409, "likely_wrong_approver", "this reviewer looks wrong for this item", { warnings });
   }
   const routing = { reason: "reassigned" as const, warnings };
-  await db
+  // The item as it was just before this write: counters move from whoever really held it.
+  const before = await db
     .collection<ReviewItem>(C.reviewItems)
-    .updateOne({ _id: item._id, status: "pending" }, { $set: { reviewerId: input.reviewerId, routing }, $unset: { firstViewedAt: "" } });
+    .findOneAndUpdate(
+      { _id: item._id, status: "pending" },
+      { $set: { reviewerId: input.reviewerId, routing }, $unset: { firstViewedAt: "" } },
+      { returnDocument: "before", projection: { campaignId: 1, reviewerId: 1, priority: 1 } },
+    );
+  if (!before) throw new ReviewError(409, "already_decided", "a decided item can't be reassigned");
+  await countReassigned(db, before, input.reviewerId);
   const { firstViewedAt: _drop, ...rest } = item;
   return { item: { ...rest, reviewerId: input.reviewerId, routing }, warnings };
 }

@@ -10,6 +10,7 @@ import {
 } from "../db/collections.js";
 import { LIVE, batches } from "../risk/context.js";
 import { IdentityCache, route } from "./routing.js";
+import { rebuildWorkload } from "./workload.js";
 import { priorityOf, riskScore, ruleRecommendation, type ItemFinding } from "./scoring.js";
 
 export interface CreateCampaignInput {
@@ -44,6 +45,7 @@ export async function createCampaign(
 
   const t0 = performance.now();
   const counts = await generateItems(db, campaign, opts.batchSize ?? 1_000);
+  await rebuildWorkload(db, campaign._id);
   const generationMs = Math.round(performance.now() - t0);
   await campaigns.updateOne({ _id: campaign._id }, { $set: { status: "active", generatedAt: new Date(), generationMs, counts } });
   return { ...campaign, status: "active", generationMs, counts };
@@ -62,37 +64,28 @@ async function generateItems(db: Db, campaign: Campaign, batchSize: number): Pro
     ents.set(e._id.toHexString(), e);
   }
 
+  // Every identity up front (tens of thousands of small docs, one query) instead of two lookups per batch.
   const ids = new IdentityCache(db);
-  await ids.load([...apps.values()].flatMap((a) => (a.ownerIdentityId ? [a.ownerIdentityId as ObjectId] : [])));
-  if (campaign.fallbackReviewerId) await ids.load([campaign.fallbackReviewerId]);
+  await ids.loadAll();
 
   const counts = { items: 0, attention: 0, unassigned: 0 };
-  const grants = db
-    .collection(C.grants)
-    .find({ ...appFilter, ...LIVE }, { projection: { accountId: 1, entitlementId: 1, identityId: 1, appId: 1 } });
+  const grantFilter = { ...appFilter, ...LIVE };
 
-  for await (const batch of batches(grants, batchSize)) {
-    // Everything this batch needs, in four bounded queries.
-    const subjectIds = batch.flatMap((g) => (g.identityId ? [g.identityId as ObjectId] : []));
-    await ids.load(subjectIds);
-    await ids.load(
-      subjectIds.flatMap((id) => {
-        const s = ids.get(id);
-        return [s?.managerId, s?.ownerIdentityId].filter((x): x is ObjectId => x !== undefined);
-      }),
-    );
+  /** One batch of grants → review items: accounts and open findings fetched together. */
+  const buildBatch = async (batch: Document[]): Promise<ReviewItem[]> => {
 
+    const [accountDocs, findingDocs] = await Promise.all([
+      db.collection(C.accounts).find({ _id: { $in: batch.map((g) => g.accountId as ObjectId) } }, { projection: { username: 1 } }).toArray(),
+      db
+        .collection(C.findings)
+        .find({ grantIds: { $in: batch.map((g) => g._id as ObjectId) }, status: "open" }, { projection: { type: 1, severity: 1, evidence: 1, grantIds: 1 } })
+        .toArray(),
+    ]);
     const accounts = new Map<string, string>();
-    for await (const a of db
-      .collection(C.accounts)
-      .find({ _id: { $in: batch.map((g) => g.accountId as ObjectId) } }, { projection: { username: 1 } })) {
-      accounts.set(a._id.toHexString(), a.username as string);
-    }
+    for (const a of accountDocs) accounts.set(a._id.toHexString(), a.username as string);
 
     const findingsByGrant = new Map<string, (ItemFinding & { _id: ObjectId })[]>();
-    for await (const f of db
-      .collection(C.findings)
-      .find({ grantIds: { $in: batch.map((g) => g._id as ObjectId) }, status: "open" }, { projection: { type: 1, severity: 1, evidence: 1, grantIds: 1 } })) {
+    for (const f of findingDocs) {
       for (const gid of f.grantIds as ObjectId[]) {
         const k = gid.toHexString();
         let l = findingsByGrant.get(k);
@@ -144,9 +137,51 @@ async function generateItems(db: Db, campaign: Campaign, batchSize: number): Pro
       if (priority === "attention") counts.attention++;
       if (!r.reviewerId) counts.unassigned++;
     }
-    await insertIgnoringDuplicates(db, items);
-  }
+    return items;
+  };
+
+  // Generation is round-trip bound, so it runs as parallel workers over _id ranges of the
+  // grants, each overlapping its insert with reading the next batch (docs/benchmark.md).
+  const ranges = await idRanges(db, grantFilter, 48);
+  const worker = async () => {
+    for (let range = ranges.shift(); range; range = ranges.shift()) {
+      const cursor = db
+        .collection(C.grants)
+        .find({ ...grantFilter, _id: range }, { projection: { accountId: 1, entitlementId: 1, identityId: 1, appId: 1 } });
+      let inserting: Promise<void> = Promise.resolve();
+      for await (const batch of batches(cursor, batchSize)) {
+        const items = await buildBatch(batch);
+        await inserting;
+        inserting = insertIgnoringDuplicates(db, items);
+      }
+      await inserting;
+    }
+  };
+  await Promise.all(Array.from({ length: GENERATION_WORKERS }, worker));
   return counts;
+}
+
+const GENERATION_WORKERS = 6;
+
+/**
+ * Splits the grants matching a filter into contiguous _id ranges by creation
+ * time (ObjectIds start with a timestamp), for workers to pull from a queue.
+ * Uneven ranges are fine: there are many more ranges than workers.
+ */
+async function idRanges(db: Db, filter: Document, n: number): Promise<{ $gte: ObjectId; $lte?: ObjectId; $lt?: ObjectId }[]> {
+  const grants = db.collection(C.grants);
+  const [first] = await grants.find(filter, { projection: { _id: 1 } }).sort({ _id: 1 }).limit(1).toArray();
+  const [last] = await grants.find(filter, { projection: { _id: 1 } }).sort({ _id: -1 }).limit(1).toArray();
+  if (!first || !last) return [];
+  const lo = first._id.getTimestamp().getTime() / 1000;
+  const hi = last._id.getTimestamp().getTime() / 1000;
+  const step = Math.max(1, Math.ceil((hi - lo + 1) / n));
+  const out: { $gte: ObjectId; $lte?: ObjectId; $lt?: ObjectId }[] = [];
+  for (let t = lo; t <= hi; t += step) {
+    const start = t === lo ? first._id : ObjectId.createFromTime(t);
+    out.push(t + step > hi ? { $gte: start, $lte: last._id } : { $gte: start, $lt: ObjectId.createFromTime(t + step) });
+  }
+  return out;
 }
 
 /** Re-running generation for a campaign is safe: items that exist already are skipped. */

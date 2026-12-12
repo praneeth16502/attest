@@ -74,6 +74,18 @@ export const INDEXES: IndexDef[] = [
     why: "Campaign generation is idempotent: one item per grant per campaign.",
   },
   {
+    collection: C.reviewerWorkload,
+    key: { campaignId: 1, reviewerId: 1 },
+    options: { name: "uniq_campaign_reviewer", unique: true },
+    why: "One counter row per reviewer per campaign, updated with $inc on every decision and reassignment.",
+  },
+  {
+    collection: C.reviewerWorkload,
+    key: { campaignId: 1, attentionPending: -1, pending: -1, reviewerId: 1 },
+    options: { name: "campaign_most_risk_left" },
+    why: "Dashboard reviewer list: who has the most risk left, without counting a million items.",
+  },
+  {
     collection: C.reviewItems,
     key: { campaignId: 1, priority: 1, status: 1 },
     options: { name: "campaign_priority_status" },

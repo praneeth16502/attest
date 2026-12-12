@@ -1,0 +1,173 @@
+{
+  "label": "after",
+  "measuredAt": "2026-12-12T15:30:57.496Z",
+  "commit": "e698d74",
+  "machine": {
+    "cpus": 12,
+    "cpu": "Intel(R) Core(TM) i7-9750H CPU @ 2.60GHz",
+    "memGb": 17,
+    "node": "v26.15.0",
+    "mongo": "8.3.16"
+  },
+  "data": {
+    "grants": 1078850,
+    "accounts": 610895
+  },
+  "concurrency": 8,
+  "risk": [
+    {
+      "kind": "first",
+      "ms": 9653,
+      "findings": 100518,
+      "peakRssMb": 672,
+      "rules": {
+        "sod_conflict": {
+          "findings": 84,
+          "ms": 84
+        },
+        "sensitive_external": {
+          "findings": 307,
+          "ms": 389
+        },
+        "orphaned_account": {
+          "findings": 15581,
+          "ms": 2954
+        },
+        "shared_credential": {
+          "findings": 268,
+          "ms": 6474
+        },
+        "peer_outlier": {
+          "findings": 6782,
+          "ms": 7368
+        },
+        "dormant_access": {
+          "findings": 77496,
+          "ms": 9627
+        }
+      }
+    },
+    {
+      "kind": "rerun",
+      "ms": 7736,
+      "findings": 100518,
+      "peakRssMb": 634,
+      "rules": {
+        "sod_conflict": {
+          "findings": 84,
+          "ms": 68
+        },
+        "sensitive_external": {
+          "findings": 307,
+          "ms": 200
+        },
+        "orphaned_account": {
+          "findings": 15581,
+          "ms": 2267
+        },
+        "shared_credential": {
+          "findings": 268,
+          "ms": 3727
+        },
+        "peer_outlier": {
+          "findings": 6782,
+          "ms": 6729
+        },
+        "dormant_access": {
+          "findings": 77496,
+          "ms": 7709
+        }
+      }
+    },
+    {
+      "kind": "rerun",
+      "ms": 6813,
+      "findings": 100518,
+      "peakRssMb": 748,
+      "rules": {
+        "sod_conflict": {
+          "findings": 84,
+          "ms": 53
+        },
+        "sensitive_external": {
+          "findings": 307,
+          "ms": 125
+        },
+        "orphaned_account": {
+          "findings": 15581,
+          "ms": 2093
+        },
+        "shared_credential": {
+          "findings": 268,
+          "ms": 3322
+        },
+        "peer_outlier": {
+          "findings": 6782,
+          "ms": 5842
+        },
+        "dormant_access": {
+          "findings": 77496,
+          "ms": 6787
+        }
+      }
+    }
+  ],
+  "campaign": [
+    {
+      "ms": 36692,
+      "items": 1078850,
+      "attention": 43992,
+      "peakRssMb": 499
+    },
+    {
+      "ms": 36171,
+      "items": 1078850,
+      "attention": 43992,
+      "peakRssMb": 496
+    },
+    {
+      "ms": 35897,
+      "items": 1078850,
+      "attention": 43992,
+      "peakRssMb": 495
+    }
+  ],
+  "api": {
+    "queueFirstPage": {
+      "n": 1000,
+      "p50": 7,
+      "p95": 19.5,
+      "p99": 25.6,
+      "max": 35.4
+    },
+    "queueDeepPage": {
+      "n": 180,
+      "p50": 15.5,
+      "p95": 19.9,
+      "p99": 21.3,
+      "max": 23.4
+    },
+    "itemDetail": {
+      "n": 500,
+      "p50": 4.8,
+      "p95": 6.2,
+      "p99": 7.3,
+      "max": 7.4
+    },
+    "reviewersList": {
+      "n": 30,
+      "p50": 20.6,
+      "p95": 35.3,
+      "p99": 36,
+      "max": 36
+    },
+    "campaignMetrics": {
+      "n": 30,
+      "p50": 21.9,
+      "p95": 33.2,
+      "p99": 41,
+      "max": 41
+    }
+  },
+  "note": "api section re-measured after summing reviewer counters server-side"
+}

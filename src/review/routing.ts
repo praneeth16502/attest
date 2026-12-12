@@ -34,6 +34,15 @@ export class IdentityCache {
     for (const d of found) this.cache.set(d._id.toHexString(), d as unknown as PersonRef);
   }
 
+  /** Loads every identity in one query: cheaper than per-batch lookups when a campaign covers everyone. */
+  async loadAll(): Promise<void> {
+    for await (const d of this.db
+      .collection(C.identities)
+      .find({}, { projection: { kind: 1, status: 1, managerId: 1, ownerIdentityId: 1, displayName: 1 } })) {
+      this.cache.set(d._id.toHexString(), d as unknown as PersonRef);
+    }
+  }
+
   get(id: ObjectId | undefined): PersonRef | undefined {
     return id ? (this.cache.get(id.toHexString()) ?? undefined) : undefined;
   }

@@ -1,6 +1,7 @@
 import type { Db, ObjectId } from "mongodb";
 import { C, type Decision } from "../db/collections.js";
 import { getCampaign } from "./decisions.js";
+import { workloadTotals } from "./workload.js";
 
 /** A keep decided this fast (or without ever opening the item) is counted as a rubber stamp. */
 export const RUBBER_STAMP_MS = 3_000;
@@ -23,26 +24,10 @@ const ratio = (n: number, d: number) => (d === 0 ? null : Math.round((n / d) * 1
 /** The review-quality numbers the dashboard shows for one campaign. */
 export async function campaignMetrics(db: Db, campaignId: ObjectId, now = new Date()): Promise<CampaignMetrics> {
   const campaign = await getCampaign(db, campaignId);
-  const items = db.collection(C.reviewItems);
 
-  const [itemCounts] = await items
-    .aggregate<{ total: number; pending: number; attention: number; attentionPending: number; unassigned: number; reviewers: ObjectId[] }>([
-      { $match: { campaignId } },
-      {
-        $group: {
-          _id: null,
-          total: { $sum: 1 },
-          pending: { $sum: { $cond: [{ $eq: ["$status", "pending"] }, 1, 0] } },
-          attention: { $sum: { $cond: [{ $eq: ["$priority", "attention"] }, 1, 0] } },
-          attentionPending: {
-            $sum: { $cond: [{ $and: [{ $eq: ["$priority", "attention"] }, { $eq: ["$status", "pending"] }] }, 1, 0] },
-          },
-          unassigned: { $sum: { $cond: [{ $ifNull: ["$reviewerId", false] }, 0, 1] } },
-          reviewers: { $addToSet: "$reviewerId" },
-        },
-      },
-    ])
-    .toArray();
+  // Per-reviewer counters (src/review/workload.ts), summed server-side: not a count of every item.
+  const totals = await workloadTotals(db, campaignId);
+  const itemCounts = { ...totals, attention: campaign.counts?.attention ?? 0 };
 
   const decisions = await db
     .collection<Decision>(C.decisions)
@@ -75,6 +60,6 @@ export async function campaignMetrics(db: Db, campaignId: ObjectId, now = new Da
     disagreementRate: ratio(definite.filter((d) => !d.agreedWithRecommendation).length, definite.length),
     overdueItems: now > campaign.dueAt ? pending : 0,
     sodCertifiedWithoutExemption: decisions.filter((d) => d.sodCertifiedWithoutExemption).length,
-    reviewers: (itemCounts?.reviewers ?? []).filter((r) => r !== null).length,
+    reviewers: itemCounts.reviewers,
   };
 }

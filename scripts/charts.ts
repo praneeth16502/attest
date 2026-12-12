@@ -1,7 +1,7 @@
 /**
  * Renders the README infographics from measured numbers, as light and dark SVGs:
  *   docs/results/metrics.json          (npm run report)
- *   docs/results/full-scale.json       (recorded full-scale run)
+ *   docs/results/bench-*.json          (npm run bench, before and after profiling)
  *   docs/results/demo-transcript.json  (npm run record-demo)
  * into docs/img/*-light.svg and *-dark.svg. Nothing here is typed in by hand:
  * re-measure, re-render, and the README follows.
@@ -383,53 +383,72 @@ function findings(t: Theme, m: Metrics) {
   return frame(t, h, "Risk findings by rule and severity", types.map((ty) => `${human(ty)}: ${count(ty)}`).join(", "), body);
 }
 
-/** Where the full-scale risk run spends its time, as one bar. */
-function scale(t: Theme, m: Metrics) {
-  const f = m.fullScale;
-  const rules = [...f.risk.rules].sort((a, b) => b.seconds - a.seconds);
-  const total = rules.reduce((a, r) => a + r.seconds, 0);
-  const big = rules.slice(0, 2);
-  const rest = rules.slice(2);
-  const bigShare = big.reduce((a, r) => a + r.seconds, 0) / total;
+interface Bench {
+  data: { grants: number };
+  risk: { kind: string; ms: number; peakRssMb: number }[];
+  campaign: { ms: number; items: number }[];
+  api: Record<string, { p50: number; p95: number }>;
+}
+
+const median = (xs: number[]) => {
+  const s = [...xs].sort((a, b) => a - b);
+  return s.length % 2 ? s[(s.length - 1) / 2]! : (s[s.length / 2 - 1]! + s[s.length / 2]!) / 2;
+};
+const dur = (ms: number) => (ms >= 1000 ? `${(ms / 1000).toFixed(1)} s` : `${Math.round(ms)} ms`);
+
+/** Before and after profiling, one row per hot path, each row scaled to its own "before". */
+function benchmark(t: Theme, before: Bench, after: Bench) {
+  const rerun = (b: Bench) => median(b.risk.filter((r) => r.kind === "rerun").map((r) => r.ms));
+  const rows: [string, string, number, number][] = [
+    ["Risk run", "first run, 6 rules", before.risk[0]!.ms, after.risk[0]!.ms],
+    ["Risk run, nightly", "re-run over existing findings", rerun(before), rerun(after)],
+    ["Campaign generation", `${fmt(after.campaign[0]!.items)} review items`, median(before.campaign.map((c) => c.ms)), median(after.campaign.map((c) => c.ms))],
+    ["Reviewer list", "dashboard, p95", before.api.reviewersList!.p95, after.api.reviewersList!.p95],
+    ["Campaign metrics", "dashboard, polled every 5 s, p95", before.api.campaignMetrics!.p95, after.api.campaignMetrics!.p95],
+    ["Reviewer queue page", "p95, already served from one index", before.api.queueFirstPage!.p95, after.api.queueFirstPage!.p95],
+  ];
+  const riskX = rows[1]![2] / rows[1]![3];
+  const apiX = rows[4]![2] / rows[4]![3];
   const head = header(
     t,
-    `A risk run over ${(f.grants / 1e6).toFixed(2)}M grants takes ${f.risk.seconds} s. Two rules take ${pct(bigShare, 0)} of it.`,
-    `Full-scale synthetic company: ${fmt(f.accounts)} accounts, seeded through the real sync engine in ${f.seedMinutes} min${f.peakMemoryMb ? `, peaking at ${fmt(f.peakMemoryMb)} MB` : ""}. This is the baseline before profiling.`,
+    `Profiled at ${(before.data.grants / 1e6).toFixed(2)}M grants: the nightly risk run is ${riskX.toFixed(0)}x faster, the dashboard's slowest call ${apiX.toFixed(0)}x.`,
+    "Same data, same machine, same harness (npm run bench). Each row is drawn against its own before, so the bars compare within a row, not across rows.",
   );
-  const top = head.y + 64;
-  const bw = W - 2 * PAD;
-  const sx = (s: number) => (s / total) * bw;
-  const barH = 36;
-  let x = PAD;
-  const segs: string[] = [];
-  const labels: string[] = [];
-  rules.forEach((r, i) => {
-    const w = Math.max(2, sx(r.seconds) - 2);
-    const isBig = i < big.length;
-    segs.push(bar(x, top, w, barH, isBig ? (i === 0 ? t.accent : t.accentInk) : t.muted, i === rules.length - 1));
-    if (isBig) {
-      labels.push(text(x, top - 30, human(r.type), { size: 15, weight: 700, fill: t.ink }));
-      labels.push(text(x, top - 12, `${r.seconds} s, ${fmt(r.findings)} findings`, { size: 13, fill: t.ink2 }));
-    }
-    x += w + 2;
-  });
-  const restStart = PAD + sx(big.reduce((a, r) => a + r.seconds, 0));
-  const restSecs = rest.reduce((a, r) => a + r.seconds, 0);
-  const tickY = top + barH + 22;
-  const ticks = Array.from({ length: Math.floor(total / 10) + 1 }, (_, i) => i * 10);
-  const restY = tickY + 40;
-  const h = restY + rest.length * 22 + 50;
+  const legendY = head.y + 30;
+  const top = legendY + 30;
+  const labelW = 250;
+  const x0 = PAD + labelW;
+  const bw = W - x0 - PAD - 150;
+  const rowH = 58;
+  const h = top + rows.length * rowH + 44;
   const body = [
     head.svg,
-    ...labels,
-    ...segs,
-    ...ticks.map((s) => `<line x1="${PAD + sx(s)}" y1="${top + barH + 4}" x2="${PAD + sx(s)}" y2="${top + barH + 9}" stroke="${t.ink2}"/>` + text(PAD + sx(s), tickY, `${s} s`, { size: 12, fill: t.ink2, anchor: "middle" })),
-    `<path d="M${restStart},${top + barH + 30} v6 h${W - PAD - restStart} v-6" fill="none" stroke="${t.line}" stroke-width="1.5"/>`,
-    text(W - PAD, restY - 2, `The other ${rest.length} rules: ${restSecs.toFixed(1)} s together`, { size: 13, weight: 700, fill: t.ink, anchor: "end" }),
-    ...rest.map((r, i) => text(W - PAD, restY + 20 + i * 22, `${human(r.type)}: ${r.seconds} s, ${fmt(r.findings)} findings`, { size: 13, fill: t.ink2, anchor: "end" })),
-    footnote(t, h, "Measured on a laptop with in-memory MongoDB. The two big rules are where profiling starts."),
+    `<rect x="${x0}" y="${legendY - 10}" width="12" height="12" rx="3" fill="${t.muted}"/>`,
+    text(x0 + 18, legendY, "Before", { size: 13, fill: t.ink2 }),
+    `<rect x="${x0 + 90}" y="${legendY - 10}" width="12" height="12" rx="3" fill="${t.accent}"/>`,
+    text(x0 + 108, legendY, "After", { size: 13, fill: t.ink2 }),
+    ...rows.map(([name, sub, b, a], i) => {
+      const y = top + i * rowH;
+      const aw = Math.max(3, (a / b) * bw);
+      const x = b / a;
+      const verdict = x >= 1.15 ? `${x >= 10 ? x.toFixed(0) : x.toFixed(1)}x faster` : "unchanged";
+      return [
+        text(PAD, y + 15, name, { size: 15, weight: 700, fill: t.ink }),
+        text(PAD, y + 34, sub, { size: 12.5, fill: t.ink2 }),
+        bar(x0, y, bw, 16, t.muted),
+        bar(x0, y + 20, aw, 16, t.accent),
+        text(x0 + bw + 12, y + 13, dur(b), { size: 13, fill: t.ink2 }),
+        // A bar that nearly fills the row puts its value in the right-hand column, under the before value.
+        pair(aw + 150 > bw ? x0 + bw + 12 : x0 + aw + 10, y + 33, dur(a), { size: 14, weight: 700, fill: t.ink }, verdict, { size: 13, fill: t.accentInk }, 8),
+      ].join("");
+    }),
+    footnote(
+      t,
+      h,
+      `The risk run now runs its six rules at once, so its peak memory rose from ${fmt(before.risk[0]!.peakRssMb)} MB to ${fmt(Math.max(...after.risk.map((r) => r.peakRssMb)))} MB. Write-up: docs/benchmark.md.`,
+    ),
   ].join("\n");
-  return frame(t, h, "Risk engine time per rule at full scale", rules.map((r) => `${human(r.type)}: ${r.seconds} s`).join(", "), body);
+  return frame(t, h, "Scale benchmark before and after profiling", rows.map(([n, , b, a]) => `${n}: ${dur(b)} before, ${dur(a)} after`).join("; "), body);
 }
 
 /** Each labelled case as a square, per recommender, grouped by archetype. */
@@ -580,6 +599,8 @@ ${body}
 // ------------------------------------------------------------------ main
 FONT_CSS = await fontFace();
 const metrics = JSON.parse(await readFile("docs/results/metrics.json", "utf8")) as Metrics;
+const benchBefore = JSON.parse(await readFile("docs/results/bench-before.json", "utf8")) as Bench;
+const benchAfter = JSON.parse(await readFile("docs/results/bench-after.json", "utf8")) as Bench;
 const demo = JSON.parse(await readFile("docs/results/demo-transcript.json", "utf8")) as { command: string; lines: { t: number; text: string }[] };
 await mkdir("docs/img", { recursive: true });
 const charts: Record<string, (t: Theme) => string> = {
@@ -587,7 +608,7 @@ const charts: Record<string, (t: Theme) => string> = {
   architecture: (t) => architecture(t),
   routing: (t) => routing(t, metrics),
   findings: (t) => findings(t, metrics),
-  scale: (t) => scale(t, metrics),
+  benchmark: (t) => benchmark(t, benchBefore, benchAfter),
   evals: (t) => evals(t, metrics),
   demo: (t) => terminal(t, demo),
 };

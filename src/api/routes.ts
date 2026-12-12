@@ -1,3 +1,4 @@
+import { getWorkload } from "../review/workload.js";
 import type { FastifyInstance, FastifyRequest } from "fastify";
 import { ObjectId, type Db, type Filter } from "mongodb";
 import { z } from "zod";
@@ -80,22 +81,8 @@ export async function reviewRoutes(app: FastifyInstance, opts: { db: Db; now?: (
   /** Reviewers in a campaign with their workload, busiest-with-risk first: the dashboard's "acting as" list. */
   app.get("/campaigns/:id/reviewers", async (req) => {
     const { id } = idParams.parse(req.params);
-    const rows = await db
-      .collection(C.reviewItems)
-      .aggregate<{ _id: ObjectId | null; total: number; pending: number; attentionPending: number }>([
-        { $match: { campaignId: id } },
-        {
-          $group: {
-            _id: { $ifNull: ["$reviewerId", null] },
-            total: { $sum: 1 },
-            pending: { $sum: { $cond: [{ $eq: ["$status", "pending"] }, 1, 0] } },
-            attentionPending: { $sum: { $cond: [{ $and: [{ $eq: ["$status", "pending"] }, { $eq: ["$priority", "attention"] }] }, 1, 0] } },
-          },
-        },
-        { $sort: { attentionPending: -1, pending: -1 } },
-        { $limit: 200 },
-      ])
-      .toArray();
+    // Counter rows kept current on every decision (src/review/workload.ts), not a count of every item.
+    const rows = (await getWorkload(db, id, { limit: 200 })).map((r) => ({ _id: r.reviewerId, total: r.total, pending: r.pending, attentionPending: r.attentionPending }));
     const people = await db
       .collection(C.identities)
       .find({ _id: { $in: rows.flatMap((r) => (r._id ? [r._id] : [])) } }, { projection: { displayName: 1, email: 1, department: 1 } })

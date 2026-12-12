@@ -25,7 +25,9 @@
     "web": "vite",
     "build:web": "vite build",
     "demo": "vite build && tsx scripts/demo.ts",
-    "capture": "tsx scripts/capture.ts"
+    "capture": "tsx scripts/capture.ts",
+    "bench": "tsx scripts/bench.ts",
+    "findings:digest": "tsx scripts/findings-digest.ts"
   },
   "dependencies": {
     "@anthropic-ai/sdk": "1.20.0",

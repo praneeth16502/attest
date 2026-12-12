@@ -43,17 +43,22 @@ export async function runRiskEngine(db: Db, opts: RiskEngineOptions = {}): Promi
     appNames.set((a._id as ObjectId).toHexString(), a.name as string);
   }
 
-  const writer = new FindingWriter(db, run._id, now);
   try {
-    for (const [type, rule] of Object.entries(RULES) as [FindingType, (typeof RULES)[FindingType]][]) {
-      if (opts.only && !opts.only.includes(type)) continue;
-      const before = writer.count;
-      const t0 = performance.now();
-      await rule({ db, now, config, entitlements, appNames, emit: (d) => writer.add(d) });
-      await writer.flush();
-      run.rules[type] = { findings: writer.count - before, ms: Math.round(performance.now() - t0) };
-      log(`${type}: ${run.rules[type]!.findings} findings in ${run.rules[type]!.ms} ms`);
-    }
+    // The rules are independent (each owns its fingerprints), so they run side by side and
+    // MongoDB works on several at once. Times are per rule, overlapping.
+    const selected = (Object.entries(RULES) as [FindingType, (typeof RULES)[FindingType]][]).filter(([type]) => !opts.only || opts.only.includes(type));
+    const outcomes = await Promise.allSettled(
+      selected.map(async ([type, rule]) => {
+        const writer = new FindingWriter(db, run._id, now);
+        const t0 = performance.now();
+        await rule({ db, now, config, entitlements, appNames, emit: (d) => writer.add(d) });
+        await writer.flush();
+        run.rules[type] = { findings: writer.count, ms: Math.round(performance.now() - t0) };
+        log(`${type}: ${writer.count} findings in ${run.rules[type]!.ms} ms`);
+      }),
+    );
+    const failed = outcomes.find((o): o is PromiseRejectedResult => o.status === "rejected");
+    if (failed) throw failed.reason;
 
     // Only a full run may resolve: a partial one hasn't looked at every rule.
     const resolved = opts.only
