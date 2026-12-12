@@ -1,0 +1,19 @@
+{
+  "note": "Recorded from the full-scale run in docs/risk-engine.md (local in-memory MongoDB on a MacBook). Unprofiled baseline for Day 11.",
+  "scale": { "people": 40000, "nhis": 10000, "apps": 200, "contractors": 500 },
+  "grants": 1078850,
+  "accounts": 610895,
+  "seedMinutes": 47,
+  "peakMemoryMb": 984,
+  "risk": {
+    "seconds": 64.2,
+    "rules": [
+      { "type": "dormant_access", "findings": 77496, "seconds": 30.8 },
+      { "type": "peer_outlier", "findings": 6782, "seconds": 26.4 },
+      { "type": "orphaned_account", "findings": 15581, "seconds": 6.2 },
+      { "type": "shared_credential", "findings": 268, "seconds": 0.5 },
+      { "type": "sensitive_external", "findings": 307, "seconds": 0.1 },
+      { "type": "sod_conflict", "findings": 84, "seconds": 0.05 }
+    ]
+  }
+}

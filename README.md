@@ -1,6 +1,11 @@
 # Attest
 
-**Access reviews people can trust.** Attest syncs identities and entitlements from SaaS apps (people, service accounts and AI agents), finds risky access, and gives reviewers a keep / revoke / downscope recommendation with cited evidence. Reviewers then spend their time on the risky 10%, not on rubber-stamping the other 90%.
+**Access reviews people can trust.** Attest syncs identities and entitlements from SaaS apps (people, service accounts and AI agents), finds risky access, and gives reviewers a keep / revoke / downscope recommendation with cited evidence. Reviewers then spend their time on the few percent of access that is risky, not on rubber-stamping the rest.
+
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="docs/img/hero-dark.svg">
+  <img alt="A 39,393-item access review where 1,741 items (4.4%) need attention, routed to 946 reviewers, generated in 2.8 seconds" src="docs/img/hero-light.svg" width="880">
+</picture>
 
 > 🚧 Work in progress. Done so far: data model, sync engine, GitHub / Google Workspace / Slack connectors, synthetic 1M-grant company, risk engine, review campaigns, AI recommender with evals.
 
@@ -13,6 +18,13 @@ npm install
 npm run seed -- --scale small --memory --risk --campaign
 ```
 
+A real run of that command, replayed (long waits shortened; the timestamps on the right are real):
+
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="docs/img/demo-dark.svg">
+  <img alt="Terminal replay of the one-command demo: seeding 39,393 grants, running six risk rules, generating a campaign" src="docs/img/demo-light.svg" width="880">
+</picture>
+
 ## The problem
 
 - Quarterly access reviews hand reviewers thousands of lines, so they approve all of them.
@@ -21,14 +33,50 @@ npm run seed -- --scale small --memory --risk --campaign
 
 ## Architecture
 
-```
-Connectors (GitHub / Google Workspace / Slack / synthetic)
-   └─▶ Sync engine (BullMQ: one job per connector × resource × page)
-         └─▶ Normaliser ─▶ identities · accounts · entitlements · grants (MongoDB)
-               └─▶ Risk engine (deterministic rules) ─▶ findings + evidence
-                     └─▶ Review engine ◀─▶ AI recommender (LLM + rule fallback)
-                           └─▶ REST API (Fastify) ─▶ React dashboard
-```
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="docs/img/architecture-dark.svg">
+  <img alt="Connectors feed a sync engine into an access graph in MongoDB; a risk engine finds risky access; campaigns route sorted reviews to reviewers, with an AI recommender on items needing attention" src="docs/img/architecture-light.svg" width="880">
+</picture>
+
+## Results
+
+Every number below is measured, not typed in: `npm run report` re-measures them on a throwaway database, and `npm run charts` redraws these images from the results.
+
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="docs/img/findings-dark.svg">
+  <img alt="Risk findings by rule and severity in the small synthetic company" src="docs/img/findings-light.svg" width="880">
+</picture>
+
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="docs/img/scale-dark.svg">
+  <img alt="Risk engine time per rule at 1.08 million grants: 64.2 seconds in total" src="docs/img/scale-light.svg" width="880">
+</picture>
+
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="docs/img/routing-dark.svg">
+  <img alt="Review items by who reviews them: app owner 77%, manager 18%, NHI owner 3.5%, fallback 1.2%" src="docs/img/routing-light.svg" width="880">
+</picture>
+
+<details><summary>The same numbers as tables</summary>
+
+| Rule (1.08M grants) | Findings | Time |
+|---|---|---|
+| Dormant access | 77,496 | 30.8 s |
+| Peer outlier | 6,782 | 26.4 s |
+| Orphaned account | 15,581 | 6.2 s |
+| Shared credential | 268 | 0.5 s |
+| Sensitive external | 307 | 0.1 s |
+| SoD conflict | 84 | 0.05 s |
+
+| Campaign (39,393 items) | Items |
+|---|---|
+| Routed to the app owner | 30,431 |
+| Routed to the manager | 7,090 |
+| Routed to the NHI's owner | 1,396 |
+| Fallback queue | 476 |
+| Need attention | 1,741 (4.4%) |
+
+</details>
 
 ## Data model
 
@@ -89,6 +137,11 @@ On the items that need attention, a model replaces the rule-based recommendation
 
 Items that look alike share one call. The model sits behind a provider-agnostic `LLMClient` interface. Details: [ADR-003](docs/adr/003-ai-guardrails.md).
 
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="docs/img/evals-dark.svg">
+  <img alt="Recommender eval: the rules agree on 90% of 200 labelled items with no false keeps, and miss two context-dependent archetypes; the model run is pending" src="docs/img/evals-light.svg" width="880">
+</picture>
+
 | On 200 labelled items | Agreement | False keeps |
 |---|---|---|
 | Rules | 90.0% | 0 |
@@ -127,5 +180,7 @@ npm test
 | Risk engine: 6 rules, finding lifecycle | ✅ |
 | Campaigns, routing, decisions, SoD exemptions with expiry | ✅ |
 | AI recommender, guardrails, 200-item eval set | ✅ (model numbers pending) |
+| README infographics + terminal demo, rendered from measured numbers | ✅ |
+| Narrated demo video (after the dashboard) | ⏳ |
 | 1M-grant benchmark | ⏳ |
 | Dashboard | ⏳ |

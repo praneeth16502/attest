@@ -1,0 +1,186 @@
+{
+  "command": "npm run seed -- --scale small --memory --risk --campaign",
+  "recordedAt": "2026-12-12T13:53:54.576Z",
+  "lines": [
+    {
+      "t": 2.897,
+      "text": "seeding small: {"
+    },
+    {
+      "t": 2.897,
+      "text": "  seed: 42,"
+    },
+    {
+      "t": 2.897,
+      "text": "  now: '2026-12-12T00:00:00.000Z',"
+    },
+    {
+      "t": 2.897,
+      "text": "  people: 4000,"
+    },
+    {
+      "t": 2.897,
+      "text": "  nhis: 1000,"
+    },
+    {
+      "t": 2.897,
+      "text": "  apps: 30,"
+    },
+    {
+      "t": 2.897,
+      "text": "  contractors: 60"
+    },
+    {
+      "t": 2.897,
+      "text": "}"
+    },
+    {
+      "t": 5.517,
+      "text": "syncing directory (4000 people)"
+    },
+    {
+      "t": 16.285,
+      "text": "syncing 29 apps"
+    },
+    {
+      "t": 29.193,
+      "text": "seeded in 26.3 s { identities: 5060, accounts: 23112, entitlements: 317, grants: 39393 }"
+    },
+    {
+      "t": 30.337,
+      "text": "  dormant_access: 2521 findings in 1035 ms"
+    },
+    {
+      "t": 30.584,
+      "text": "  orphaned_account: 541 findings in 247 ms"
+    },
+    {
+      "t": 31.648,
+      "text": "  peer_outlier: 280 findings in 1063 ms"
+    },
+    {
+      "t": 31.658,
+      "text": "  sod_conflict: 6 findings in 11 ms"
+    },
+    {
+      "t": 31.737,
+      "text": "  shared_credential: 36 findings in 78 ms"
+    },
+    {
+      "t": 31.76,
+      "text": "  sensitive_external: 43 findings in 23 ms"
+    },
+    {
+      "t": 31.762,
+      "text": "risk run succeeded in 2569 ms"
+    },
+    {
+      "t": 31.767,
+      "text": "┌─────────┬──────────────────────┬────────────┬──────────┐"
+    },
+    {
+      "t": 31.767,
+      "text": "│ (index) │ type                 │ severity   │ findings │"
+    },
+    {
+      "t": 31.767,
+      "text": "├─────────┼──────────────────────┼────────────┼──────────┤"
+    },
+    {
+      "t": 31.767,
+      "text": "│ 0       │ 'dormant_access'     │ 'high'     │ 12       │"
+    },
+    {
+      "t": 31.767,
+      "text": "│ 1       │ 'dormant_access'     │ 'low'      │ 2341     │"
+    },
+    {
+      "t": 31.767,
+      "text": "│ 2       │ 'dormant_access'     │ 'medium'   │ 168      │"
+    },
+    {
+      "t": 31.767,
+      "text": "│ 3       │ 'orphaned_account'   │ 'high'     │ 32       │"
+    },
+    {
+      "t": 31.767,
+      "text": "│ 4       │ 'orphaned_account'   │ 'low'      │ 32       │"
+    },
+    {
+      "t": 31.767,
+      "text": "│ 5       │ 'orphaned_account'   │ 'medium'   │ 477      │"
+    },
+    {
+      "t": 31.767,
+      "text": "│ 6       │ 'peer_outlier'       │ 'critical' │ 101      │"
+    },
+    {
+      "t": 31.767,
+      "text": "│ 7       │ 'peer_outlier'       │ 'high'     │ 107      │"
+    },
+    {
+      "t": 31.767,
+      "text": "│ 8       │ 'peer_outlier'       │ 'medium'   │ 72       │"
+    },
+    {
+      "t": 31.767,
+      "text": "│ 9       │ 'sensitive_external' │ 'high'     │ 43       │"
+    },
+    {
+      "t": 31.767,
+      "text": "│ 10      │ 'shared_credential'  │ 'critical' │ 3        │"
+    },
+    {
+      "t": 31.767,
+      "text": "│ 11      │ 'shared_credential'  │ 'high'     │ 33       │"
+    },
+    {
+      "t": 31.767,
+      "text": "│ 12      │ 'sod_conflict'       │ 'critical' │ 6        │"
+    },
+    {
+      "t": 31.767,
+      "text": "└─────────┴──────────────────────┴────────────┴──────────┘"
+    },
+    {
+      "t": 34.786,
+      "text": "campaign generated in 2933 ms { items: 39393, attention: 1741, unassigned: 476 }"
+    },
+    {
+      "t": 34.894,
+      "text": "┌─────────┬─────────────┬───────┐"
+    },
+    {
+      "t": 34.894,
+      "text": "│ (index) │ routedTo    │ items │"
+    },
+    {
+      "t": 34.894,
+      "text": "├─────────┼─────────────┼───────┤"
+    },
+    {
+      "t": 34.894,
+      "text": "│ 0       │ 'app_owner' │ 30431 │"
+    },
+    {
+      "t": 34.894,
+      "text": "│ 1       │ 'manager'   │ 7090  │"
+    },
+    {
+      "t": 34.894,
+      "text": "│ 2       │ 'nhi_owner' │ 1396  │"
+    },
+    {
+      "t": 34.894,
+      "text": "│ 3       │ 'fallback'  │ 476   │"
+    },
+    {
+      "t": 34.894,
+      "text": "└─────────┴─────────────┴───────┘"
+    },
+    {
+      "t": 34.985,
+      "text": "946 reviewers"
+    }
+  ]
+}

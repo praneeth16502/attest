@@ -18,7 +18,10 @@
     "seed": "tsx scripts/seed.ts",
     "risk": "tsx scripts/risk.ts",
     "eval": "tsx scripts/eval.ts",
-    "recommend": "tsx scripts/recommend.ts"
+    "recommend": "tsx scripts/recommend.ts",
+    "report": "tsx scripts/report.ts",
+    "charts": "tsx scripts/charts.ts",
+    "record-demo": "tsx scripts/record-demo.ts"
   },
   "dependencies": {
     "@anthropic-ai/sdk": "^1.20.0",
