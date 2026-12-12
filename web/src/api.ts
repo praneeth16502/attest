@@ -102,8 +102,14 @@ export class ApiError extends Error {
   }
 }
 
+let onSignedOut: () => void = () => {};
+/** Called when the server says the session is gone (expired, or signed out in another tab). */
+export function whenSignedOut(fn: () => void) {
+  onSignedOut = fn;
+}
+
 let actingAs: string | null = null;
-/** Until sign-in exists, the dashboard says who is acting in a header. */
+/** The signed-in admin reviews on someone's behalf: the dashboard names that reviewer in a header. */
 export function setActingAs(id: string | null) {
   actingAs = id && id !== "unassigned" ? id : null;
 }
@@ -113,11 +119,15 @@ async function call<T>(path: string, init: RequestInit = {}): Promise<T> {
   if (actingAs) headers["x-attest-user"] = actingAs;
   const res = await fetch(`/api${path}`, { ...init, headers });
   const body = (await res.json().catch(() => ({}))) as Record<string, unknown>;
+  if (res.status === 401 && !path.startsWith("/auth/")) onSignedOut();
   if (!res.ok) throw new ApiError(res.status, String(body.error ?? "error"), String(body.message ?? `Request failed (${res.status})`), body);
   return body as T;
 }
 
 export const api = {
+  me: () => call<{ user: string; expiresAt: string }>("/auth/me"),
+  signIn: (password: string) => call<{ user: string }>("/auth/login", { method: "POST", body: JSON.stringify({ password }) }),
+  signOut: () => call<{ ok: true }>("/auth/logout", { method: "POST" }),
   campaigns: () => call<Campaign[]>("/campaigns"),
   metrics: (id: string) => call<Metrics>(`/campaigns/${id}/metrics`),
   reviewers: (id: string) => call<Reviewer[]>(`/campaigns/${id}/reviewers`),

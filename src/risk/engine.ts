@@ -1,3 +1,4 @@
+import { instruments, withSpan } from "../observability.js";
 import { ObjectId, type Db } from "mongodb";
 import { C, type FindingType, type RiskLevel, type RiskRun } from "../db/collections.js";
 import { DEFAULT_RISK_CONFIG, FindingWriter, LIVE, type EntitlementInfo, type RiskConfig } from "./context.js";
@@ -18,6 +19,16 @@ export interface RiskEngineOptions {
  * fails, nothing is resolved: a crashed rule must not look like fixed access.
  */
 export async function runRiskEngine(db: Db, opts: RiskEngineOptions = {}): Promise<RiskRun> {
+  const t0 = performance.now();
+  return withSpan("risk.run", { "attest.risk.partial": Boolean(opts.only) }, async (span) => {
+    const run = await riskRun(db, opts);
+    span.setAttributes({ "attest.risk.run_id": run._id.toHexString(), "attest.risk.resolved": run.resolved ?? 0 });
+    instruments.riskRunSeconds.record((performance.now() - t0) / 1000, { partial: Boolean(opts.only) });
+    return run;
+  });
+}
+
+async function riskRun(db: Db, opts: RiskEngineOptions): Promise<RiskRun> {
   const now = opts.now ?? new Date();
   const config: RiskConfig = { ...DEFAULT_RISK_CONFIG, ...opts.config };
   const log = opts.log ?? (() => {});
@@ -48,14 +59,18 @@ export async function runRiskEngine(db: Db, opts: RiskEngineOptions = {}): Promi
     // MongoDB works on several at once. Times are per rule, overlapping.
     const selected = (Object.entries(RULES) as [FindingType, (typeof RULES)[FindingType]][]).filter(([type]) => !opts.only || opts.only.includes(type));
     const outcomes = await Promise.allSettled(
-      selected.map(async ([type, rule]) => {
-        const writer = new FindingWriter(db, run._id, now);
-        const t0 = performance.now();
-        await rule({ db, now, config, entitlements, appNames, emit: (d) => writer.add(d) });
-        await writer.flush();
-        run.rules[type] = { findings: writer.count, ms: Math.round(performance.now() - t0) };
-        log(`${type}: ${writer.count} findings in ${run.rules[type]!.ms} ms`);
-      }),
+      selected.map(([type, rule]) =>
+        withSpan("risk.rule", { "attest.rule": type }, async (span) => {
+          const writer = new FindingWriter(db, run._id, now);
+          const t0 = performance.now();
+          await rule({ db, now, config, entitlements, appNames, emit: (d) => writer.add(d) });
+          await writer.flush();
+          run.rules[type] = { findings: writer.count, ms: Math.round(performance.now() - t0) };
+          span.setAttribute("attest.findings", writer.count);
+          instruments.findings.add(writer.count, { rule: type });
+          log(`${type}: ${writer.count} findings in ${run.rules[type]!.ms} ms`);
+        }),
+      ),
     );
     const failed = outcomes.find((o): o is PromiseRejectedResult => o.status === "rejected");
     if (failed) throw failed.reason;

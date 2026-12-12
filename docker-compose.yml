@@ -20,13 +20,25 @@ services:
     build: .
     ports: ["3000:3000"]
     environment:
+      # Local: no sign-in. The image defaults to production, which requires it (docs/deploy.md).
+      NODE_ENV: development
       MONGO_URL: mongodb://mongo:27017
       MONGO_DB: attest
       REDIS_URL: redis://redis:6379
       LOG_LEVEL: info
+      # Traces in a local Jaeger: OTEL_EXPORTER_OTLP_ENDPOINT=http://jaeger:4318 docker compose --profile observability up
+      OTEL_EXPORTER_OTLP_ENDPOINT: ${OTEL_EXPORTER_OTLP_ENDPOINT:-}
     depends_on:
       mongo: { condition: service_healthy }
       redis: { condition: service_healthy }
+
+  # Optional: http://localhost:16686 shows each request's spans down to the MongoDB commands.
+  jaeger:
+    image: jaegertracing/all-in-one:1.62.0
+    profiles: [observability]
+    environment:
+      COLLECTOR_OTLP_ENABLED: "true"
+    ports: ["16686:16686"]
 
 volumes:
   mongo-data:

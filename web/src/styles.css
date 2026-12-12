@@ -236,3 +236,16 @@ kbd { font-family: var(--mono); font-size: 11px; padding: 0 5px; border-radius: 
 @media (prefers-reduced-motion: reduce) {
   * { transition: none !important; scroll-behavior: auto !important; }
 }
+
+/* sign-in */
+.signout { align-self: flex-start; border: 0; background: none; padding: 4px 0; color: var(--ink-2); font-size: 13px; cursor: pointer; text-decoration: underline; text-underline-offset: 3px; }
+.signout:hover { color: var(--ink); }
+.signin { min-height: 100vh; display: grid; place-items: center; padding: 24px; background: var(--ground); }
+.signin form { width: min(380px, 100%); display: flex; flex-direction: column; gap: 14px; background: var(--surface); border: 1px solid var(--line); border-radius: 10px; padding: 28px; }
+.signin .brand { margin-bottom: 6px; }
+.signin h1 { font-size: 20px; line-height: 1.25; }
+.signin label { display: flex; flex-direction: column; gap: 6px; font-weight: 600; font-size: 14px; }
+.signin input { padding: 9px 10px; border: 1px solid var(--line-strong); border-radius: 6px; background: var(--surface); font-weight: 400; }
+.signin button { padding: 10px 14px; border: 0; border-radius: 6px; background: var(--accent); color: #fff; font-weight: 600; cursor: pointer; }
+.signin button:disabled { opacity: .55; cursor: default; }
+.signin-error { color: #a8302a; font-size: 14px; }

@@ -1,0 +1,86 @@
+# The demo host. ${IMAGE}, ${AWS_REGION} and ${LOG_GROUP} come from .env, written by deploy.sh.
+name: attest
+
+x-logging: &logging
+  driver: awslogs
+  options:
+    awslogs-region: ${AWS_REGION}
+    awslogs-group: ${LOG_GROUP}
+    tag: "{{.Name}}"
+
+x-app: &app
+  image: ${IMAGE}
+  env_file: [secrets.env]
+  environment:
+    NODE_ENV: production
+    MONGO_URL: mongodb://mongo:27017
+    MONGO_DB: attest
+    REDIS_URL: redis://redis:6379
+    LOG_LEVEL: info
+    COOKIE_SECURE: "true"
+    # CloudFront is the one proxy in front: the client's address is the last X-Forwarded-For entry.
+    TRUST_PROXY_HOPS: "1"
+    OTEL_EXPORTER_OTLP_ENDPOINT: http://otel:4318
+    OTEL_RESOURCE_ATTRIBUTES: deployment.environment=demo
+  logging: *logging
+  depends_on:
+    mongo: { condition: service_healthy }
+    redis: { condition: service_healthy }
+    otel: { condition: service_started }
+
+services:
+  api:
+    <<: *app
+    ports: ["80:3000"]
+    restart: unless-stopped
+    healthcheck:
+      test: ["CMD", "wget", "-qO-", "http://127.0.0.1:3000/readyz"]
+      interval: 10s
+      retries: 6
+
+  # One-off jobs: `docker compose run --rm jobs risk` (systemd timers run them nightly).
+  jobs:
+    <<: *app
+    profiles: [jobs]
+    entrypoint: ["node", "--import", "./dist/telemetry.js", "dist/jobs.js"]
+    environment:
+      NODE_ENV: production
+      MONGO_URL: mongodb://mongo:27017
+      MONGO_DB: attest
+      REDIS_URL: redis://redis:6379
+      OTEL_EXPORTER_OTLP_ENDPOINT: http://otel:4318
+      OTEL_SERVICE_NAME: attest-jobs
+      OTEL_RESOURCE_ATTRIBUTES: deployment.environment=demo
+
+  mongo:
+    image: mongo:7.0
+    # A small cache: four services share 2 GB.
+    command: ["--wiredTigerCacheSizeGB", "0.4"]
+    volumes: [mongo-data:/data/db]
+    restart: unless-stopped
+    logging: *logging
+    healthcheck:
+      test: ["CMD", "mongosh", "--quiet", "--eval", "db.adminCommand('ping').ok"]
+      interval: 5s
+      retries: 20
+
+  redis:
+    image: redis:7.4-alpine
+    restart: unless-stopped
+    logging: *logging
+    healthcheck:
+      test: ["CMD", "redis-cli", "ping"]
+      interval: 5s
+      retries: 20
+
+  otel:
+    image: public.ecr.aws/aws-observability/aws-otel-collector:v0.40.0
+    command: ["--config=/etc/otel.yaml"]
+    volumes: ["./otel-collector.yaml:/etc/otel.yaml:ro"]
+    environment:
+      AWS_REGION: ${AWS_REGION}
+    restart: unless-stopped
+    logging: *logging
+
+volumes:
+  mongo-data:

@@ -1,0 +1,37 @@
+# AWS Distro for OpenTelemetry: traces to X-Ray, the app's own metrics to CloudWatch.
+receivers:
+  otlp:
+    protocols:
+      http:
+        endpoint: 0.0.0.0:4318
+
+processors:
+  batch: {}
+  # CloudWatch bills per metric and dimension set, so only the attest.* business metrics
+  # go there. Request latency per route is in the X-Ray traces.
+  filter/app:
+    metrics:
+      include:
+        match_type: regexp
+        metric_names: ["attest\\..*"]
+
+exporters:
+  awsxray:
+    region: ${env:AWS_REGION}
+  awsemf:
+    region: ${env:AWS_REGION}
+    namespace: Attest
+    log_group_name: /attest/metrics
+    log_retention: 14
+    dimension_rollup_option: NoDimensionRollup
+
+service:
+  pipelines:
+    traces:
+      receivers: [otlp]
+      processors: [batch]
+      exporters: [awsxray]
+    metrics:
+      receivers: [otlp]
+      processors: [filter/app, batch]
+      exporters: [awsemf]

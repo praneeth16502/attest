@@ -6,12 +6,15 @@
  *   npm run demo                    # builds the dashboard, then http://localhost:3000
  *   npm run demo -- --scale tiny    # faster start (300 people)
  *   npm run demo -- --api-only      # for `npm run web` (Vite dev server with hot reload)
+ *   npm run demo -- --password 'twelve chars+'   # require the admin sign-in, as production does
  */
 import { existsSync } from "node:fs";
 import path from "node:path";
 import { parseArgs } from "node:util";
 import { MongoMemoryServer } from "mongodb-memory-server";
+import { randomBytes } from "node:crypto";
 import { buildApp } from "../src/app.js";
+import { hashPassword } from "../src/auth.js";
 import { C } from "../src/db/collections.js";
 import { connectMongo } from "../src/db/mongo.js";
 import { ensureIndexes } from "../src/db/indexes.js";
@@ -25,6 +28,7 @@ const { values } = parseArgs({
     scale: { type: "string", default: "small" },
     port: { type: "string", default: "3000" },
     "api-only": { type: "boolean", default: false },
+    password: { type: "string" },
   },
 });
 const scale = values.scale as Scale;
@@ -52,7 +56,8 @@ const quarter = `Q${Math.floor(now.getMonth() / 3) + 1} ${now.getFullYear()}`;
 const campaign = await createCampaign(db, { name: `${quarter} access review`, scope: {}, dueAt: new Date(now.getTime() + 21 * 864e5) }, { now });
 console.log(`campaign: ${campaign.counts!.items.toLocaleString()} items, ${campaign.counts!.attention.toLocaleString()} need attention`);
 
-const app = buildApp({ logLevel: "warn", db, ...(values["api-only"] ? {} : { webRoot }) });
+const auth = values.password ? { passwordHash: await hashPassword(values.password), sessionSecret: randomBytes(32).toString("base64url") } : undefined;
+const app = buildApp({ logLevel: "warn", db, ...(values["api-only"] ? {} : { webRoot }), ...(auth ? { auth } : {}) });
 await app.listen({ port: Number(values.port), host: "127.0.0.1" });
 
 const [busiest] = await db

@@ -1,0 +1,9 @@
+[Unit]
+Description=Attest job: risk
+Requires=attest.service
+After=attest.service
+
+[Service]
+Type=oneshot
+WorkingDirectory=/opt/attest
+ExecStart=/usr/bin/docker compose run --rm jobs risk

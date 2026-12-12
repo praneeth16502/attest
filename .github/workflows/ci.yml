@@ -38,7 +38,56 @@ jobs:
   docker:
     runs-on: ubuntu-latest
     needs: test
+    services:
+      mongo:
+        image: mongo:7
+        ports: ["27017:27017"]
+      redis:
+        image: redis:7-alpine
+        ports: ["6379:6379"]
     steps:
       - uses: actions/checkout@v5
       - name: Build image
         run: docker build -t attest:ci .
+      - name: The image starts in production mode, behind sign-in, with telemetry loaded
+        run: |
+          hash=$(docker run --rm attest:ci node -e "import('./dist/auth.js').then(async (m) => console.log(await m.hashPassword('ci-password-1234')))")
+          docker run -d --name attest --network host \
+            -e MONGO_URL=mongodb://localhost:27017 -e MONGO_DB=attest_smoke -e REDIS_URL=redis://localhost:6379 \
+            -e ADMIN_PASSWORD_HASH="$hash" -e SESSION_SECRET=ci-session-secret-ci-session-secret-00 \
+            -e OTEL_EXPORTER_OTLP_ENDPOINT=http://localhost:4318 \
+            attest:ci
+          for i in $(seq 1 30); do curl -fs localhost:3000/readyz && break; sleep 1; done
+          curl -fs localhost:3000/readyz
+          curl -fs localhost:3000/ | grep -q '<div id="root">'
+          test "$(curl -s -o /dev/null -w '%{http_code}' localhost:3000/api/campaigns)" = 401
+          curl -fs -c jar -H 'content-type: application/json' -d '{"password":"ci-password-1234"}' localhost:3000/api/auth/login
+          curl -fs -b jar localhost:3000/api/campaigns
+          docker run --rm --network host -e MONGO_URL=mongodb://localhost:27017 -e MONGO_DB=attest_smoke -e REDIS_URL=redis://localhost:6379 \
+            -e ADMIN_PASSWORD_HASH="$hash" -e SESSION_SECRET=ci-session-secret-ci-session-secret-00 \
+            --entrypoint node attest:ci dist/jobs.js reset-demo --scale tiny
+          test "$(curl -fs -b jar localhost:3000/api/campaigns | jq length)" = 1
+      - name: Container logs
+        if: always()
+        run: docker logs attest || true
+
+  infra:
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: infra
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-node@v5
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: infra/package-lock.json
+      - run: npm ci --no-audit --no-fund
+      - run: npm run typecheck
+      - name: The stack synthesizes (no AWS account needed)
+        run: npx cdk synth --quiet -c githubRepo=${{ github.repository }} -c alertEmail=alerts@example.com
+        env:
+          AWS_REGION: us-east-1
+      - name: Host scripts parse
+        run: bash -n host/install.sh host/deploy.sh host/secrets.sh

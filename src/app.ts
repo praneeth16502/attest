@@ -1,6 +1,7 @@
 import Fastify, { type FastifyInstance } from "fastify";
 import type { Db } from "mongodb";
 import { reviewRoutes } from "./api/routes.js";
+import { registerAuth, type AuthOptions } from "./auth.js";
 
 /** A dependency the readiness probe checks, e.g. Mongo or Redis. */
 export interface HealthCheck {
@@ -16,6 +17,10 @@ export interface AppOptions {
   now?: () => Date;
   /** Serve the built dashboard from this folder (the demo does; production would use a CDN). */
   webRoot?: string;
+  /** Admin sign-in. Without it the API is open: tests and the local demo. Production config requires it. */
+  auth?: AuthOptions;
+  /** Proxies in front (see TRUST_PROXY_HOPS): sign-in attempts are limited per real client address. */
+  trustProxyHops?: number;
 }
 
 /**
@@ -23,7 +28,14 @@ export interface AppOptions {
  * and pass fake dependencies instead of real Mongo/Redis connections.
  */
 export function buildApp(opts: AppOptions = {}): FastifyInstance {
-  const app = Fastify({ logger: opts.logLevel ? { level: opts.logLevel } : false });
+  const hops = opts.trustProxyHops ?? 0;
+  const app = Fastify({
+    logger: opts.logLevel ? { level: opts.logLevel } : false,
+    // Trust the nearest `hops` addresses (the socket peer, then X-Forwarded-For from the right).
+    // A bare hop count is refused by Fastify because it can't vouch for the peer; here the network
+    // does: the security group admits only CloudFront (infra/lib/attest-stack.ts).
+    trustProxy: hops > 0 ? (_addr: string, i: number) => i < hops : false,
+  });
   const checks = opts.checks ?? [];
 
   // Liveness: the process is up. Never touches dependencies.
@@ -45,6 +57,7 @@ export function buildApp(opts: AppOptions = {}): FastifyInstance {
     return reply.code(ready ? 200 : 503).send({ status: ready ? "ready" : "not_ready", checks: results });
   });
 
+  if (opts.auth) registerAuth(app, opts.auth);
   if (opts.db) void app.register(reviewRoutes, { prefix: "/api", db: opts.db, ...(opts.now ? { now: opts.now } : {}) });
   if (opts.webRoot) {
     const root = opts.webRoot;

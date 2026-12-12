@@ -6,7 +6,7 @@ import { FINDING, REC, plural, severityOfScore } from "./labels";
 
 type View = "review" | "health" | "remediation";
 
-export function App() {
+export function App({ signOut }: { signOut?: () => void }) {
   const [campaign, setCampaign] = useState<Campaign | null>(null);
   const [reviewers, setReviewers] = useState<Reviewer[]>([]);
   const [actingAs, setActing] = useState<string | null>(null);
@@ -138,8 +138,13 @@ export function App() {
               </option>
             ))}
           </select>
-          <small>A demo stand-in for sign-in: pick any reviewer to see their queue.</small>
+          <small>{signOut ? "You review on this person's behalf: decisions are recorded as theirs." : "A demo stand-in for sign-in: pick any reviewer to see their queue."}</small>
         </label>
+        {signOut && (
+          <button className="signout" onClick={signOut}>
+            Sign out
+          </button>
+        )}
       </aside>
 
       {view === "review" ? (

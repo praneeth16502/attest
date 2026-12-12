@@ -1,5 +1,6 @@
 import { ObjectId, type Db } from "mongodb";
 import { countDecided, countReassigned } from "./workload.js";
+import { instruments } from "../observability.js";
 import {
   C,
   type ApproverWarning,
@@ -99,6 +100,7 @@ export async function decide(db: Db, input: DecideInput, now = new Date()): Prom
     .updateOne({ _id: item._id, status: "pending" }, { $set: { status: "decided", decisionId } });
   if (claimed.modifiedCount === 0) throw new ReviewError(409, "already_decided", "this item has already been decided");
   await countDecided(db, item);
+  instruments.decisions.add(1, { decision: input.decision, priority: item.priority });
 
   let exemption: Exemption | undefined;
   if (input.exemption) {

@@ -1,0 +1,9 @@
+[Unit]
+Description=Nightly demo reset: every visitor starts from the same clean campaign
+
+[Timer]
+OnCalendar=*-*-* 04:00:00 UTC
+Persistent=true
+
+[Install]
+WantedBy=timers.target

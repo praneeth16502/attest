@@ -141,7 +141,15 @@ Keeping a segregation-of-duties conflict takes a reason and an end date. Revokes
 
 <img alt="An item with a segregation-of-duties conflict: the recommendation cites the policy and both conflicting permissions, and each cited row is marked in the evidence" src="docs/img/sod-conflict.png" width="880">
 
-React and Vite, served by the same Fastify app under `/api`. "Reviewing as" is a stand-in for sign-in, which comes with the deploy.
+React and Vite, served by the same Fastify app under `/api`. Deployed, it sits behind a single admin sign-in: an scrypt password hash, and a signed `HttpOnly; SameSite=Strict` session cookie with attempt limiting. The admin picks whom to review as, and decisions are recorded as that reviewer's. Locally, `npm run demo` stays open; `npm run demo -- --password '…'` turns sign-in on.
+
+## Deployment and observability
+
+The demo runs on AWS as one instance behind CloudFront, defined in CDK ([infra/](infra/)) and deployed from GitHub Actions through OIDC, with no stored keys. MongoDB, Redis and the API run in containers next to an OpenTelemetry collector. Shell access is through Session Manager, with no SSH. Nightly timers run the risk engine and reset the demo, so every visitor gets a clean campaign. It costs about $27 a month at list price, with a budget alert.
+
+OpenTelemetry traces each request from the Fastify route down to every MongoDB command, plus the risk run per rule and campaign generation, into X-Ray. The `attest.*` business metrics go to CloudWatch: findings per rule, decisions by type, sign-ins by outcome. Telemetry is off unless an OTLP endpoint is set, and locally `docker compose --profile observability` shows the same traces in Jaeger.
+
+Why this shape and what changes for production: [ADR-004](docs/adr/004-deployment.md). Setup: [docs/deploy.md](docs/deploy.md).
 
 ## AI recommender
 
@@ -202,3 +210,5 @@ npm test
 | Recorded walkthrough (GIF, from a real run) | ✅ |
 | Narrated demo video | ⏳ |
 | 1M-grant benchmark: profiled, before/after, findings verified identical | ✅ |
+| Admin sign-in; OpenTelemetry traces and metrics | ✅ |
+| AWS deployment as code (CDK), deploy workflow, image smoke test in CI (ADR-004) | ✅ (not yet deployed) |

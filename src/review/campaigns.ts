@@ -11,6 +11,7 @@ import {
 import { LIVE, batches } from "../risk/context.js";
 import { IdentityCache, route } from "./routing.js";
 import { rebuildWorkload } from "./workload.js";
+import { instruments, withSpan } from "../observability.js";
 import { priorityOf, riskScore, ruleRecommendation, type ItemFinding } from "./scoring.js";
 
 export interface CreateCampaignInput {
@@ -44,9 +45,16 @@ export async function createCampaign(
   await campaigns.insertOne(campaign);
 
   const t0 = performance.now();
-  const counts = await generateItems(db, campaign, opts.batchSize ?? 1_000);
-  await rebuildWorkload(db, campaign._id);
+  const counts = await withSpan("campaign.generate", { "attest.campaign_id": campaign._id.toHexString() }, async (span) => {
+    const c = await generateItems(db, campaign, opts.batchSize ?? 1_000);
+    await rebuildWorkload(db, campaign._id);
+    span.setAttributes({ "attest.items": c.items, "attest.items.attention": c.attention, "attest.items.unassigned": c.unassigned });
+    return c;
+  });
   const generationMs = Math.round(performance.now() - t0);
+  instruments.campaignSeconds.record(generationMs / 1000);
+  instruments.reviewItems.add(counts.attention, { priority: "attention" });
+  instruments.reviewItems.add(counts.items - counts.attention, { priority: "routine" });
   await campaigns.updateOne({ _id: campaign._id }, { $set: { status: "active", generatedAt: new Date(), generationMs, counts } });
   return { ...campaign, status: "active", generationMs, counts };
 }
