@@ -66,7 +66,33 @@ export const INDEXES: IndexDef[] = [
     why: "Reviewer queue API: my pending items in this campaign, riskiest first, without an in-memory sort.",
   },
 
+  // --- tombstone sweep after a successful full sync (ADR-002) ---
+  {
+    collection: C.accounts,
+    key: { appId: 1, lastSeenRunId: 1 },
+    options: { name: "app_last_seen" },
+    why: "Full-sync sweep: records in this app the latest run did not see.",
+  },
+  {
+    collection: C.entitlements,
+    key: { appId: 1, lastSeenRunId: 1 },
+    options: { name: "app_last_seen" },
+    why: "Full-sync sweep: records in this app the latest run did not see.",
+  },
+  {
+    collection: C.grants,
+    key: { appId: 1, lastSeenRunId: 1 },
+    options: { name: "app_last_seen" },
+    why: "Full-sync sweep: records in this app the latest run did not see.",
+  },
+
   // --- supporting ---
+  {
+    collection: C.identities,
+    key: { sourceKey: 1 },
+    options: { name: "source_key", unique: true, partialFilterExpression: { sourceKey: { $type: "string" } } },
+    why: "Non-human identities are upserted by `${appId}:${externalId}`.",
+  },
   {
     collection: C.identities,
     key: { email: 1 },

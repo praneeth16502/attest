@@ -1,4 +1,4 @@
-import type { ConnectorType, EntitlementType, IdentityKind } from "../db/collections.js";
+import type { ConnectorType, EntitlementType, IdentityKind, RiskLevel, SyncResource } from "../db/collections.js";
 
 /**
  * Raw records as a connector reports them, before normalisation.
@@ -27,6 +27,9 @@ export interface SourceEntitlement {
   externalId: string;
   name: string;
   type: EntitlementType;
+  /** The connector knows its app best; the risk engine may raise these, never lower them. */
+  riskLevel?: RiskLevel;
+  sensitive?: boolean;
   raw: Record<string, unknown>;
 }
 
@@ -73,7 +76,7 @@ export interface Connector {
   listGrants(opts: ListOptions): Promise<Page<SourceGrant>>;
 }
 
-export type ResourceType = "users" | "nonHumanIdentities" | "entitlements" | "grants";
+export type ResourceType = SyncResource;
 
 /** Thrown by connectors on HTTP 429 so the sync engine can honour Retry-After. */
 export class RateLimitedError extends Error {

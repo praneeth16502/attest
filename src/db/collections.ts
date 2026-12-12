@@ -20,6 +20,8 @@ export interface Identity {
   managerId?: ObjectId;
   status: IdentityStatus;
   lastSeenAt?: Date;
+  /** Natural key for non-human identities: `${appId}:${externalId}`. Humans resolve by email. */
+  sourceKey?: string;
 }
 
 export interface App {
@@ -44,6 +46,8 @@ export interface Account {
   lastLoginAt?: Date;
   /** Hash of the normalised source record; unchanged hash => skip the write. */
   sourceHash: string;
+  /** Last sync run that saw this record; full syncs tombstone the rest. */
+  lastSeenRunId?: ObjectId;
   /** Set when a full sync stops seeing this account (tombstone). */
   missingSince?: Date;
 }
@@ -60,6 +64,8 @@ export interface Entitlement {
   type: EntitlementType;
   riskLevel: RiskLevel;
   sensitive: boolean;
+  sourceHash: string;
+  lastSeenRunId?: ObjectId;
   missingSince?: Date;
 }
 
@@ -78,6 +84,7 @@ export interface Grant {
   lastUsedAt?: Date;
   source: "direct" | "group";
   sourceHash: string;
+  lastSeenRunId?: ObjectId;
   missingSince?: Date;
 }
 
@@ -85,21 +92,32 @@ export interface Connector {
   _id: ObjectId;
   appId: ObjectId;
   type: ConnectorType;
-  /** Per resource type: opaque cursor or updatedSince watermark. */
-  cursors: Record<string, string>;
+  /** Non-secret settings, e.g. `{ org: "acme" }`. Secrets come from the environment. */
+  config: Record<string, string>;
+  /** Watermark for incremental syncs: start time of the last successful run. */
+  lastSuccessfulSyncStartedAt?: Date;
   lastFullSyncAt?: Date;
 }
 
 export type SyncRunStatus = "running" | "succeeded" | "partial" | "failed";
+export type ResourceState = "pending" | "running" | "succeeded" | "failed";
+export type SyncResource = "users" | "nonHumanIdentities" | "entitlements" | "grants";
 
 export interface SyncRun {
   _id: ObjectId;
   connectorId: ObjectId;
+  appId: ObjectId;
   mode: "full" | "incremental";
+  /** Incremental runs only: fetch records changed since this time. */
+  updatedSince?: Date;
   status: SyncRunStatus;
   startedAt: Date;
   finishedAt?: Date;
-  counts: { pagesTotal: number; pagesDone: number; pagesFailed: number; upserted: number; unchanged: number };
+  /** Grants start only once the other three are terminal: they reference accounts and entitlements. */
+  resources: Record<SyncResource, { state: ResourceState; pages: number; error?: string }>;
+  /** Approximate under retries: a retried page is counted again. */
+  counts: { pagesDone: number; pagesFailed: number; written: number; unchanged: number; unresolved: number };
+  tombstoned?: number;
 }
 
 export type Severity = "low" | "medium" | "high" | "critical";
