@@ -1,4 +1,6 @@
 import Fastify, { type FastifyInstance } from "fastify";
+import type { Db } from "mongodb";
+import { reviewRoutes } from "./api/routes.js";
 
 /** A dependency the readiness probe checks, e.g. Mongo or Redis. */
 export interface HealthCheck {
@@ -9,6 +11,9 @@ export interface HealthCheck {
 export interface AppOptions {
   logLevel?: string;
   checks?: HealthCheck[];
+  /** With a database, the review API is mounted too. */
+  db?: Db;
+  now?: () => Date;
 }
 
 /**
@@ -37,6 +42,8 @@ export function buildApp(opts: AppOptions = {}): FastifyInstance {
     const ready = results.every((r) => r.ok);
     return reply.code(ready ? 200 : 503).send({ status: ready ? "ready" : "not_ready", checks: results });
   });
+
+  if (opts.db) void app.register(reviewRoutes, { db: opts.db, ...(opts.now ? { now: opts.now } : {}) });
 
   return app;
 }

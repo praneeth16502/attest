@@ -54,6 +54,8 @@ export async function seedWorld(
   const runIds = [await engine.startRun(connectorIds[DIRECTORY_APP]!)];
   await queue.drain(engine);
 
+  await setAppOwners(db, world, params);
+
   log(`syncing ${params.apps - 1} apps`);
   for (const id of connectorIds.slice(1)) runIds.push(await engine.startRun(id));
   await queue.drain(engine);
@@ -70,6 +72,18 @@ export async function seedWorld(
     runs: runs.map((r) => ({ app: r.appId.toHexString(), status: r.status })),
     counts,
   };
+}
+
+/** App owners come from the directory, so this runs once people exist. */
+async function setAppOwners(db: Db, world: World, params: WorldParams): Promise<void> {
+  for (let app = 0; app < params.apps; app++) {
+    const owner = world.appOwnerIndex(app);
+    if (owner === undefined) continue;
+    const identity = await db.collection(C.identities).findOne({ email: world.person(owner).email }, { projection: { _id: 1 } });
+    if (identity) {
+      await db.collection<App>(C.apps).updateOne({ key: `synthetic:${params.seed}:${app}` }, { $set: { ownerIdentityId: identity._id } });
+    }
+  }
 }
 
 /** The finance app's segregation-of-duties rule: whoever creates vendors must not approve payments. */

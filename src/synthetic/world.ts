@@ -112,7 +112,7 @@ const S = {
   outlier: 10, outlierPick: 11, login: 12, loginDays: 13, used: 14, usedDays: 15, finRole: 16,
   sod: 17, nhiApp: 18, nhiKind: 19, nhiOwner: 20, nhiShared: 21, nhiSharedPick: 22, nhiRead: 23,
   nhiWrite: 24, nhiAdmin: 25, nhiSusp: 26, home: 27, homeCount: 28, cApps: 29, cApp: 30, cRole: 31,
-  cSens: 32, departedKeep: 33, nhiUsed: 34,
+  cSens: 32, departedKeep: 33, nhiUsed: 34, owner: 35, ownerless: 36,
 } as const;
 
 export class World {
@@ -195,6 +195,18 @@ export class World {
     if (app === FINANCE_APP) return "Finance ERP";
     if (CORE_APPS.has(app)) return ["Mail", "Chat", "Wiki"][app - 2]!;
     return `App ${app} (${this.homeDepartments(app).join(", ")})`;
+  }
+
+  /**
+   * The app's owner, its default reviewer: someone senior in its first home
+   * department. About 10% of apps have no owner, so their items route to managers.
+   */
+  appOwnerIndex(app: number): number | undefined {
+    if (this.rand(S.ownerless, app) < 0.1) return undefined;
+    const dept = app === DIRECTORY_APP ? "HR" : this.homeDepartments(app)[0]!;
+    const members = this.deptMembers.get(dept) ?? [];
+    const pool = members.slice(0, Math.max(1, Math.ceil(members.length * 0.05)));
+    return pool.length > 0 ? this.pick(pool, S.owner, app) : undefined;
   }
 
   entitlements(app: number): WorldEntitlement[] {

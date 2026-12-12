@@ -61,9 +61,41 @@ export const INDEXES: IndexDef[] = [
   },
   {
     collection: C.reviewItems,
-    key: { campaignId: 1, reviewerId: 1, status: 1, riskScore: -1 },
+    key: { campaignId: 1, reviewerId: 1, status: 1, riskScore: -1, _id: 1 },
     options: { name: "reviewer_queue" },
-    why: "Reviewer queue API: my pending items in this campaign, riskiest first, without an in-memory sort.",
+    why: "Reviewer queue API: my pending items, riskiest first, keyset-paginated on (riskScore, _id) with no in-memory sort.",
+  },
+
+  // --- review campaigns ---
+  {
+    collection: C.reviewItems,
+    key: { campaignId: 1, grantId: 1 },
+    options: { name: "uniq_campaign_grant", unique: true },
+    why: "Campaign generation is idempotent: one item per grant per campaign.",
+  },
+  {
+    collection: C.reviewItems,
+    key: { campaignId: 1, priority: 1, status: 1 },
+    options: { name: "campaign_priority_status" },
+    why: "Campaign progress and attention counts.",
+  },
+  {
+    collection: C.findings,
+    key: { grantIds: 1 },
+    options: { name: "grant_ids" },
+    why: "Campaign generation attaches each grant's open findings (multikey).",
+  },
+  {
+    collection: C.exemptions,
+    key: { status: 1, expiresAt: 1 },
+    options: { name: "status_expiry" },
+    why: "Expiry job: active exemptions past their date.",
+  },
+  {
+    collection: C.remediationTasks,
+    key: { status: 1, createdAt: 1 },
+    options: { name: "status_created" },
+    why: "Open remediation tasks, oldest first.",
   },
 
   // --- tombstone sweep after a successful full sync (ADR-002) ---

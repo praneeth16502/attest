@@ -2,15 +2,15 @@
 
 **Access reviews people can trust.** Attest syncs identities and entitlements from SaaS apps (people, service accounts and AI agents), finds risky access, and gives reviewers a keep / revoke / downscope recommendation with cited evidence. Reviewers then spend their time on the risky 10%, not on rubber-stamping the other 90%.
 
-> 🚧 Work in progress. Done so far: data model, sync engine, GitHub / Google Workspace / Slack connectors, synthetic 1M-grant company, risk engine.
+> 🚧 Work in progress. Done so far: data model, sync engine, GitHub / Google Workspace / Slack connectors, synthetic 1M-grant company, risk engine, review campaigns.
 
 ## Try it in one command
 
-No Docker or database needed: this seeds a synthetic company into a throwaway in-memory MongoDB and runs the risk engine.
+No Docker or database needed: this seeds a synthetic company into a throwaway in-memory MongoDB, runs the risk engine and generates a review campaign over all 39k grants.
 
 ```bash
 npm install
-npm run seed -- --scale small --memory --risk
+npm run seed -- --scale small --memory --risk --campaign
 ```
 
 ## The problem
@@ -74,6 +74,10 @@ Sync Google Workspace first if you can: it's the source of truth for people, and
 
 Six deterministic rules: dormant access, orphaned accounts (including NHIs whose owner left), over-privilege compared with peers, SoD conflicts, shared credentials, and sensitive access held by external accounts. Each finding stores keyed evidence, which the AI recommender can cite but not invent. Details, evidence keys and the synthetic company's anomaly rates are in [docs/risk-engine.md](docs/risk-engine.md).
 
+## Review campaigns
+
+A campaign turns every grant in scope into a review item: scored from its findings, given a rule-based recommendation with cited evidence, and routed to the NHI's owner, the app owner or the person's manager. Reviewers see the riskiest items first; in the small synthetic company that's 4.4% of 39k items. Reassigning to someone with no relationship to the person or the app is refused as a likely wrong approver. Keeping an SoD conflict needs a reason and an expiry, and the finding reopens when the exemption expires. Each campaign reports its rubber-stamp rate. Details: [docs/campaigns.md](docs/campaigns.md).
+
 ## Run locally
 
 Needs Docker, plus Node 22 for development.
@@ -103,7 +107,7 @@ npm test
 | Google Workspace + Slack connectors | ✅ |
 | Synthetic company: 1.08M grants, seeded through the real sync engine | ✅ |
 | Risk engine: 6 rules, finding lifecycle | ✅ |
-| Campaigns, routing, SoD exemptions | ⏳ |
+| Campaigns, routing, decisions, SoD exemptions with expiry | ✅ |
 | AI recommender + evals | ⏳ |
 | 1M-grant benchmark | ⏳ |
 | Dashboard | ⏳ |

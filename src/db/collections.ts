@@ -174,35 +174,67 @@ export interface RiskRun {
   resolved?: number;
 }
 
+export interface CampaignScope {
+  appIds?: ObjectId[];
+  identityKinds?: IdentityKind[];
+}
+
 export interface Campaign {
   _id: ObjectId;
   name: string;
-  scope: { appIds?: ObjectId[]; identityKinds?: IdentityKind[] };
-  status: "draft" | "active" | "closed";
+  scope: CampaignScope;
+  /** Where items go when no owner or manager can review them. Unset = the unassigned queue. */
+  fallbackReviewerId?: ObjectId;
+  status: "generating" | "active" | "closed";
   dueAt: Date;
   createdAt: Date;
+  generatedAt?: Date;
+  generationMs?: number;
+  counts?: { items: number; attention: number; unassigned: number };
 }
 
 export type Recommendation = "keep" | "revoke" | "downscope";
+export type RoutingReason = "app_owner" | "manager" | "nhi_owner" | "fallback" | "reassigned";
+export type ApproverWarning = "self_review" | "reviewer_inactive" | "no_relationship";
 
-/** One grant under review inside a campaign. */
+export interface ItemRecommendation {
+  value: Recommendation | "needs_human";
+  confidence: number;
+  reasons: string[];
+  citedEvidenceKeys: string[];
+  source: "llm" | "rules";
+}
+
+/** One grant under review inside a campaign. Display fields are copied in so the queue API needs no joins. */
 export interface ReviewItem {
   _id: ObjectId;
   campaignId: ObjectId;
   grantId: ObjectId;
+  accountId: ObjectId;
+  entitlementId: ObjectId;
   identityId?: ObjectId;
   appId: ObjectId;
-  reviewerId: ObjectId;
-  status: "pending" | "decided" | "reassigned";
+  /** Unset = the campaign's unassigned queue. */
+  reviewerId?: ObjectId;
+  routing: { reason: RoutingReason; warnings: ApproverWarning[] };
+  status: "pending" | "decided";
   riskScore: number;
+  /** "attention" items are shown first; "routine" ones are ordinary access with no findings. */
+  priority: "attention" | "routine";
   findingIds: ObjectId[];
-  recommendation?: {
-    value: Recommendation | "needs_human";
-    confidence: number;
-    reasons: string[];
-    citedEvidenceKeys: string[];
-    source: "llm" | "rules";
+  findingTypes: FindingType[];
+  recommendation: ItemRecommendation;
+  display: {
+    identityName: string;
+    identityKind?: IdentityKind;
+    entitlementName: string;
+    entitlementRisk: RiskLevel;
+    sensitive: boolean;
+    appName: string;
+    account: string;
   };
+  firstViewedAt?: Date;
+  decisionId?: ObjectId;
 }
 
 export interface Decision {
@@ -211,19 +243,38 @@ export interface Decision {
   campaignId: ObjectId;
   reviewerId: ObjectId;
   decision: Recommendation;
-  /** Time from item shown to decision; feeds the rubber-stamp metric. */
-  msToDecide: number;
-  agreedWithRecommendation?: boolean;
-  exemption?: { reason: string; expiresAt: Date };
+  comment?: string;
+  /** Time from the reviewer first opening the item to deciding; undefined if decided unseen. */
+  msToDecide?: number;
+  recommended: ItemRecommendation["value"];
+  agreedWithRecommendation: boolean;
+  exemptionId?: ObjectId;
+  /** Kept despite an open SoD conflict and no exemption: what the dashboard counts. */
+  sodCertifiedWithoutExemption: boolean;
   decidedAt: Date;
+}
+
+export interface Exemption {
+  _id: ObjectId;
+  findingIds: ObjectId[];
+  reviewItemId: ObjectId;
+  grantedBy: ObjectId;
+  reason: string;
+  expiresAt: Date;
+  status: "active" | "expired";
+  createdAt: Date;
+  expiredAt?: Date;
 }
 
 export interface RemediationTask {
   _id: ObjectId;
   decisionId: ObjectId;
+  reviewItemId: ObjectId;
   grantId: ObjectId;
+  appId: ObjectId;
   action: "revoke" | "downscope";
   status: "open" | "done" | "cancelled";
+  /** What would be done in the source app; Attest never deprovisions itself. */
   dryRunPlan: string;
   createdAt: Date;
 }
@@ -244,4 +295,5 @@ export const C = {
   reviewItems: "reviewItems",
   decisions: "decisions",
   remediationTasks: "remediationTasks",
+  exemptions: "exemptions",
 } as const;

@@ -2,6 +2,7 @@ import { ObjectId, type Db } from "mongodb";
 import { C, type FindingType, type RiskLevel, type RiskRun } from "../db/collections.js";
 import { DEFAULT_RISK_CONFIG, FindingWriter, LIVE, type EntitlementInfo, type RiskConfig } from "./context.js";
 import { RULES } from "./rules.js";
+import { expireExemptions } from "../review/decisions.js";
 
 export interface RiskEngineOptions {
   now?: Date;
@@ -21,6 +22,9 @@ export async function runRiskEngine(db: Db, opts: RiskEngineOptions = {}): Promi
   const config: RiskConfig = { ...DEFAULT_RISK_CONFIG, ...opts.config };
   const log = opts.log ?? (() => {});
   const runs = db.collection<RiskRun>(C.riskRuns);
+  // Expired exemptions reopen their findings before the rules look at them.
+  const expired = await expireExemptions(db, now);
+  if (expired > 0) log(`${expired} exemptions expired`);
   const run: RiskRun = { _id: new ObjectId(), startedAt: now, status: "running", rules: {} };
   await runs.insertOne(run);
 

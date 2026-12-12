@@ -6,12 +6,15 @@
  *   npm run seed -- --scale full --risk      # 40k people, 10k NHIs, 200 apps, ~1M grants
  *   npm run seed -- --scale tiny --reset     # drop the database first
  *   npm run seed -- --memory --risk          # throwaway in-memory MongoDB: no install needed
+ *   npm run seed -- --memory --risk --campaign  # also generate a campaign over every grant
  */
 import { parseArgs } from "node:util";
 import { loadConfig } from "../src/config.js";
 import { connectMongo } from "../src/db/mongo.js";
 import { C } from "../src/db/collections.js";
 import { runRiskEngine } from "../src/risk/engine.js";
+import { createCampaign } from "../src/review/campaigns.js";
+import { campaignMetrics } from "../src/review/metrics.js";
 import { seedWorld } from "../src/synthetic/seed.js";
 import { SCALES, type Scale } from "../src/synthetic/world.js";
 
@@ -23,6 +26,7 @@ const { values } = parseArgs({
     concurrency: { type: "string", default: "8" },
     reset: { type: "boolean", default: false },
     risk: { type: "boolean", default: false },
+    campaign: { type: "boolean", default: false },
     memory: { type: "boolean", default: false },
   },
 });
@@ -62,6 +66,19 @@ try {
       .aggregate([{ $group: { _id: { type: "$type", severity: "$severity" }, n: { $sum: 1 } } }, { $sort: { "_id.type": 1, "_id.severity": 1 } }])
       .toArray();
     console.table(bySeverity.map((r) => ({ type: r._id.type, severity: r._id.severity, findings: r.n })));
+  }
+
+  // --campaign: review every live grant, to measure generation and routing.
+  if (values.campaign) {
+    const at = new Date(now);
+    const c = await createCampaign(db, { name: "Everything", scope: {}, dueAt: new Date(at.getTime() + 30 * 86_400_000) }, { now: at });
+    console.log(`campaign generated in ${c.generationMs} ms`, c.counts);
+    const routing = await db
+      .collection(C.reviewItems)
+      .aggregate([{ $match: { campaignId: c._id } }, { $group: { _id: "$routing.reason", n: { $sum: 1 } } }, { $sort: { n: -1 } }])
+      .toArray();
+    console.table(routing.map((r) => ({ routedTo: r._id, items: r.n })));
+    console.log((await campaignMetrics(db, c._id, at)).reviewers, "reviewers");
   }
 } finally {
   await client.close();

@@ -12,6 +12,7 @@ const redis = new Redis(config.REDIS_URL, { maxRetriesPerRequest: null });
 
 const app = buildApp({
   logLevel: config.LOG_LEVEL,
+  db,
   checks: [
     { name: "mongo", ping: async () => void (await db.command({ ping: 1 })) },
     { name: "redis", ping: async () => void (await redis.ping()) },
