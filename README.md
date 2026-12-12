@@ -6,6 +6,14 @@
 
 <sub>Recorded from a real run of `npm run demo` by [scripts/capture.ts](scripts/capture.ts). Synthetic company; every name is made up.</sub>
 
+### Narrated demo (1 min 43 s)
+
+<video src="https://github.com/praneeth16502/attest/raw/main/docs/video/attest-demo.mp4" poster="docs/img/demo-video-poster.jpg" controls width="880"></video>
+
+<a href="docs/video/attest-demo.mp4"><img alt="Narrated demo video: the reviewer dashboard with a revoke recommendation and its cited evidence. Click to play." src="docs/img/demo-video-poster.jpg" width="880"></a>
+
+<sub>Sound on. Recorded frame by frame from a real run by [scripts/video.ts](scripts/video.ts) and encoded with [scripts/video/encode.swift](scripts/video/encode.swift).</sub>
+
 ## Try it in one command
 
 No Docker or database needed. This seeds a synthetic company of 4,000 people into a throwaway in-memory MongoDB, runs the risk engine, generates a review campaign over all 39k grants and opens the dashboard at http://localhost:3000.

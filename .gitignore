@@ -12,3 +12,4 @@ service-account*.json
 dist-web/
 .bench/
 notes/
+dist-video/

@@ -28,7 +28,8 @@
     "capture": "tsx scripts/capture.ts",
     "bench": "tsx scripts/bench.ts",
     "findings:digest": "tsx scripts/findings-digest.ts",
-    "hash-password": "tsx scripts/hash-password.ts"
+    "hash-password": "tsx scripts/hash-password.ts",
+    "video": "tsx scripts/video.ts"
   },
   "dependencies": {
     "@anthropic-ai/sdk": "1.20.0",
